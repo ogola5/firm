@@ -12,6 +12,7 @@ import { Page, PageHeader } from "../../components/ui/page";
 import { spokenTime } from "../../lib/format";
 import { errorMessage } from "../../lib/query";
 import { api } from "../../offline/api";
+import { plural } from "../../lib/utils";
 
 /**
  * A system page (proposal module 12): what the whole is, how its parts connect, known limitations,
@@ -46,8 +47,8 @@ export function SystemsList() {
               <strong>{row.name}</strong>
               {row.legacy && <Badge variant="warning" className="normal-case">Legacy</Badge>}
             </span>
-            <span className="text-sm text-muted-foreground">{row.station} · {row.equipment_count} item(s): {row.types.join(", ")}</span>
-            <span className="text-xs text-muted-foreground">{row.faults_last_year} fault(s) in the last year · {row.changes} recorded change(s)</span>
+            <span className="text-sm text-muted-foreground">{row.station} · {plural(row.equipment_count, "item")}: {row.types.join(", ")}</span>
+            <span className="text-xs text-muted-foreground">{plural(row.faults_last_year, "fault")} in the last year · {plural(row.changes, "recorded change")}</span>
           </Link>
         ))}
       </div>

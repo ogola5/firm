@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { type User } from "../../auth";
 import { Button } from "../../components/ui/button";
 import { errorMessage } from "../../lib/query";
-import { cn } from "../../lib/utils";
+import { cn, plural } from "../../lib/utils";
 import { api } from "../../offline/api";
 
 type Source = { kind: string; label: string; link: string };
@@ -78,7 +78,7 @@ function TurnView({ turn, onFeedback }: { turn: Turn; onFeedback: (helpful: bool
           <AnswerText text={turn.answer.answer} sources={turn.answer.sources} />
           {turn.answer.sources.length > 0 && (
             <details className="text-sm">
-              <summary className="cursor-pointer font-semibold text-muted-foreground">From {turn.answer.sources.length} record(s)</summary>
+              <summary className="cursor-pointer font-semibold text-muted-foreground">From {plural(turn.answer.sources.length, "record")}</summary>
               <ul className="m-0 mt-1 grid gap-1 pl-5">
                 {turn.answer.sources.map((source) => <li key={source.link + source.label}><Link to={source.link}>{source.label}</Link></li>)}
               </ul>

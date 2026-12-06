@@ -13,7 +13,7 @@ import { useDebounced } from "../../lib/hooks";
 import { OFFLINE_SAVED } from "../../lib/messages";
 import { errorMessage } from "../../lib/query";
 import { type DataRow } from "../../lib/types";
-import { cn } from "../../lib/utils";
+import { cn, plural } from "../../lib/utils";
 import { api, isOfflineError } from "../../offline/api";
 import { searchCachedEquipment } from "../../offline/cache";
 import { queueAttachment, queueFaultReport } from "../../offline/outbox";
@@ -414,7 +414,7 @@ export function ReportBreakdownForm({ user, onReported, initialEquipment = "" }:
             )}
             {chosen && seenBefore > 0 && (
               <Alert variant="warning">
-                <span><strong>Seen before:</strong> {seenBefore} report(s) on this equipment in the last 90 days{repeat.data?.last_occurrence?.date ? `, last on ${new Date(repeat.data.last_occurrence.date).toLocaleDateString()}` : ""}.</span>
+                <span><strong>Seen before:</strong> {plural(seenBefore, "report")} on this equipment in the last 90 days{repeat.data?.last_occurrence?.date ? `, last on ${new Date(repeat.data.last_occurrence.date).toLocaleDateString()}` : ""}.</span>
               </Alert>
             )}
           </div>

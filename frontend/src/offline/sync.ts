@@ -11,6 +11,7 @@ import { db, type PendingEvent, type SyncLogEntry } from "../db";
 import { ApiError, API_BASE, api, isOfflineError } from "./api";
 import { checkReachability, subscribeConnection, connectionState } from "./network";
 import { applyServerResults, incrementAttempts, pendingFor, subscribeOutbox, type ServerEventResult } from "./outbox";
+import { plural } from "../lib/utils";
 
 export type SyncPhase = "idle" | "syncing" | "waiting_retry" | "auth_required";
 
@@ -119,7 +120,7 @@ export class SyncEngine {
       return this.state;
     }
 
-    this.set({ phase: "syncing", lastMessage: `Synchronising ${pending.length} change(s)…` });
+    this.set({ phase: "syncing", lastMessage: `Synchronising ${plural(pending.length, "change")}…` });
     if (!(await this.deps.ping())) {
       await this.log({ trigger, outcome: "UNREACHABLE", sent: 0, applied: 0, conflicts: 0, rejected: 0, duplicates: 0 });
       this.scheduleRetry("Server not reachable. Changes stay on this device and will retry automatically.");
@@ -163,8 +164,8 @@ export class SyncEngine {
       nextRetryAt: null,
       lastSyncAt: new Date(this.deps.now()).toISOString(),
       lastMessage: problems
-        ? `${totals.APPLIED} change(s) synchronised; ${totals.CONFLICT} need reconciliation and ${totals.REJECTED} were rejected.`
-        : `${totals.APPLIED + totals.DUPLICATE} change(s) synchronised.`,
+        ? `${plural(totals.APPLIED, "change")} synchronised; ${totals.CONFLICT} need reconciliation and ${totals.REJECTED} were rejected.`
+        : `${plural(totals.APPLIED + totals.DUPLICATE, "change")} synchronised.`,
     });
     return this.state;
   }

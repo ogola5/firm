@@ -1,5 +1,5 @@
 import { ArrowDownRight, ArrowUpRight, Info, Minus } from "lucide-react";
-import { cn } from "../../lib/utils";
+import { cn, plural } from "../../lib/utils";
 
 /** Value with its unit, as everywhere in analytics (no chart library needed). */
 export function formatValue(value: number, unit: string): string {
@@ -35,7 +35,7 @@ export function SummaryTile({ measure, rangeWords, minN }: { measure: SummaryMea
         {measure.label} <Info className="size-3" aria-hidden />
       </span>
       <strong className="text-2xl leading-tight">{measure.value == null ? "—" : formatValue(measure.value, measure.unit)}</strong>
-      <span className="text-xs text-muted-foreground">{measure.n} fault(s) behind this figure</span>
+      <span className="text-xs text-muted-foreground">{plural(measure.n, "fault")} behind this figure</span>
       <span className={cn("flex items-start gap-1 text-xs font-semibold",
         change.tone === "better" && "text-success", change.tone === "worse" && "text-destructive", change.tone === "neutral" && "text-muted-foreground")}>
         <Icon className="mt-px size-3.5 shrink-0" aria-hidden />{change.text}

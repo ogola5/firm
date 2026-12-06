@@ -12,6 +12,7 @@ import { Term } from "../help/Help";
 import { spokenTime } from "../../lib/format";
 import { errorMessage } from "../../lib/query";
 import { api } from "../../offline/api";
+import { plural } from "../../lib/utils";
 
 const SECTIONS = ["Systems Automation", "Electrical", "Mechanical"];
 
@@ -91,7 +92,7 @@ export function WatchList({ user }: { user: User }) {
       <div className="grid gap-4 xl:grid-cols-[1.6fr_1fr]">
         <Card>
           <CardHeader>
-            <CardTitle>{watch.data ? `${watch.data.equipment.length} item(s)` : "Loading…"}</CardTitle>
+            <CardTitle>{watch.data ? plural(watch.data.equipment.length, "item") : "Loading…"}</CardTitle>
             <CardDescription>Equipment already broken and being worked on is not listed.</CardDescription>
           </CardHeader>
           <CardContent className="pt-0">

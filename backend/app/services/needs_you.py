@@ -11,6 +11,7 @@ from datetime import datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.services.wording import plural
 from app.core.config import settings
 from app.models import Fault, FaultEvent, ProcedureUpdate, User, utc_datetime, utcnow
 from app.services.access import INVESTIGATION_ROLES, role_key
@@ -129,7 +130,7 @@ def needs_you(db: Session, user: User) -> list[dict]:
             query = query.where(ProcedureUpdate.section == user.section)
         waiting = len(db.scalars(query).all())
         if waiting:
-            add(REVIEW, "review", f"{waiting} procedure(s) to {'publish' if key == 'supervisor' else 'review'}",
+            add(REVIEW, "review", f"{plural(waiting, 'procedure')} to {'publish' if key == 'supervisor' else 'review'}",
                 "A colleague's fix, waiting for you before others can use it.", "/approvals", "Review")
 
     if key == "operations":

@@ -13,6 +13,7 @@ from datetime import date
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.services.wording import plural
 from app.models import Equipment, ExpertSession, Fault, Intervention, ProcedureUpdate, User
 from app.services.catalogue import type_name, type_of
 
@@ -61,8 +62,8 @@ def knowledge_at_risk(db: Session, section: str | None = None, today: date | Non
             level = "LOW"
         who = ", ".join(names[person_id] for person_id, _ in best)
         reasons = [f"{round(share * 100)}% of successful fixes by {who}" if people > 1 else f"Only {who} has fixed one",
-                   f"{people} person(s) have fixed one in all",
-                   f"{procedures[(equipment_section, code)]} procedure(s) and {sessions[(equipment_section, code)]} expert session(s) written"]
+                   f"{plural(people, 'person', 'people')} {'has' if people == 1 else 'have'} fixed one in all",
+                   f"{plural(procedures[(equipment_section, code)], 'procedure')} and {plural(sessions[(equipment_section, code)], 'expert session')} written"]
         results.append({
             "section": equipment_section, "equipment_type": code, "equipment_type_name": type_name(code),
             "level": level, "share_top": round(share * 100), "successful_fixes": total,

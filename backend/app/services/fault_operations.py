@@ -14,6 +14,7 @@ from fastapi import HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.services.wording import times
 from app.models import (
     Diagnosis, DrawingDifference, Equipment, Fault, FaultAssignment, FaultEvent, Intervention, User, utc_datetime, utcnow,
 )
@@ -239,7 +240,7 @@ def report_fault(db: Session, user: User, req: FaultCreate, fault_id: str | None
         "assigned_section": fault.assigned_section,
         "triage_skipped": False,
         "seen_before_message": (
-            f"SEEN BEFORE: Same fault {repeat_count} time(s) in 90 days."
+            f"SEEN BEFORE: Same fault {times(repeat_count)} in 90 days."
             f" Sent to {assigned_section}; prior findings remain linked to this report."
             if repeat_count else ""
         ),

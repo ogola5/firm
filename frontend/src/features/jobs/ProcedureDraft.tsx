@@ -13,6 +13,7 @@ import { type DataRow, type FaultContext } from "../../lib/types";
 import { api } from "../../offline/api";
 import { loadFaultContext } from "../faults/detail/context";
 import { skipProcedure } from "./data";
+import { times } from "../../lib/utils";
 
 type ProcedureMatch = {
   id: string; reference: string; title: string; version: number; author: string; reasons: string[];
@@ -155,7 +156,7 @@ export function ProcedureDraft({ user }: { user: User }) {
                     <span>
                       <strong>Add to {item.reference} (v{item.version})</strong>: {item.title}
                       <span className="block text-xs text-muted-foreground">
-                        {item.reasons.join(" · ")} · worked {item.evidence.worked} time(s){item.author ? ` · by ${item.author}` : ""}
+                        {item.reasons.join(" · ")} · worked {times(item.evidence.worked)}{item.author ? ` · by ${item.author}` : ""}
                       </span>
                     </span>
                   </span>

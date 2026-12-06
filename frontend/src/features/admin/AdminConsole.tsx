@@ -12,7 +12,7 @@ import { SkeletonLines } from "../../components/ui/skeleton";
 import { errorMessage } from "../../lib/query";
 import { startViewAs } from "../../lib/systemConfig";
 import { toast } from "../../lib/toast";
-import { cn } from "../../lib/utils";
+import { cn, plural } from "../../lib/utils";
 import { api } from "../../offline/api";
 
 const SECTIONS = ["Systems Automation", "Electrical", "Mechanical"];
@@ -89,15 +89,15 @@ function HealthTab() {
         </span>
       </Tile>
       <Tile title="Evidence files" state={h.storage.persistent ? "good" : "warn"}>
-        <span>{h.storage.files} file(s), {size(h.storage.bytes)}</span>
+        <span>{plural(h.storage.files, "file")}, {size(h.storage.bytes)}</span>
         {h.storage.warning ? <span className="font-semibold text-warning">{h.storage.warning}</span> : <span className="text-muted-foreground">Kept on this server's disk.</span>}
       </Tile>
       <Tile title="Email" state="info">
         <span>{h.mail.demo_mailbox ? "Demo mailbox: no real email is sent." : "Real email."}</span>
-        <span className="text-muted-foreground">{h.mail.messages} message(s) written</span>
+        <span className="text-muted-foreground">{plural(h.mail.messages, "message")} written</span>
       </Tile>
       <Tile title="Offline devices" state={h.sync.conflicts_waiting ? "warn" : "good"}>
-        <span>{h.sync.conflicts_waiting ? `${h.sync.conflicts_waiting} change(s) from devices waiting for a decision` : "No changes waiting for a decision."}</span>
+        <span>{h.sync.conflicts_waiting ? `${plural(h.sync.conflicts_waiting, "change")} from devices waiting for a decision` : "No changes waiting for a decision."}</span>
         <span className="text-muted-foreground">{h.counts.people_active} active accounts · {h.counts.faults_open} open faults</span>
       </Tile>
       {h.assistant && (
@@ -288,7 +288,7 @@ function ImportPanel() {
         {result && (
           <Alert variant={result.errors.length ? "destructive" : "success"}>
             {result.errors.length
-              ? <span>{result.errors.length} row(s) to fix: {result.errors.map((error) => `row ${error.row}${error.tag ? ` (${error.tag})` : ""}: ${error.problem}`).join("; ")}</span>
+              ? <span>{plural(result.errors.length, "row")} to fix: {result.errors.map((error) => `row ${error.row}${error.tag ? ` (${error.tag})` : ""}: ${error.problem}`).join("; ")}</span>
               : <span>{result.saved ? "Saved." : "Ready."} {result.add} to add, {result.update} to update.</span>}
           </Alert>
         )}
@@ -326,7 +326,7 @@ function EquipmentTab() {
               ))}</tbody>
             </table>
           )}
-          {register.data && <p className="m-0 mt-2 text-xs text-muted-foreground">{register.data.length} item(s){register.data.length >= 500 ? " (first 500)" : ""}</p>}
+          {register.data && <p className="m-0 mt-2 text-xs text-muted-foreground">{plural(register.data.length, "item")}{register.data.length >= 500 ? " (first 500)" : ""}</p>}
         </CardContent>
       </Card>
     </div>
@@ -408,7 +408,7 @@ function AskedQuestions() {
                 <td className="whitespace-nowrap py-2 pr-3">{when(row.at)}</td>
                 <td className="pr-3">{row.who}</td>
                 <td className="pr-3">{row.question}</td>
-                <td className="pr-3 text-muted-foreground">{row.used_ai ? row.model : row.error ? "records only (model failed)" : "records only"} · {row.sources} record(s)</td>
+                <td className="pr-3 text-muted-foreground">{row.used_ai ? row.model : row.error ? "records only (model failed)" : "records only"} · {plural(row.sources, "record")}</td>
                 <td>{row.helpful === null ? "—" : row.helpful ? "Yes" : "No"}</td>
               </tr>
             ))}</tbody>

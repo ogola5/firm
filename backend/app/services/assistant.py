@@ -21,6 +21,7 @@ from fastapi import HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.services.wording import plural, times
 from app.core.config import settings
 from app.models import (
     AssistantQuestion, Diagnosis, Equipment, ExpertSession, Fault, Intervention, ProcedureUpdate, System, SystemChange, User,
@@ -229,7 +230,7 @@ def records_answer(found: dict, user: User) -> str:
         counts = found["counts"]
         if not counts.get("faults_found"):
             return "Nothing in our records matches that yet."
-        return (f"Our records have {counts['faults_found']} matching fault(s), {counts['last_year']} of them in the last year. "
+        return (f"Our records have {plural(counts['faults_found'], 'matching fault')}, {counts['last_year']} of them in the last year. "
                 "Analytics has the trends; the detail of each fault is for maintenance staff.")
     for item in found["equipment"][:1]:
         lines.append(f"### {item['tag']} · {item['name']}")
@@ -248,7 +249,7 @@ def records_answer(found: dict, user: User) -> str:
             lines.append("**Changes over the years:** " + " ".join(system["changes"]))
     if found["causes"]:
         lines.append("### Usual causes in our records")
-        lines += [f"- {item['cause']}: {item['times']} time(s)" for item in found["causes"]]
+        lines += [f"- {item['cause']}: {times(item['times'])}" for item in found["causes"]]
     if found["faults"]:
         lines.append("### What happened before")
         for case in found["faults"][:5]:

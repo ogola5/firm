@@ -17,6 +17,7 @@ import { useConnection, useSyncState } from "./hooks";
 import { NetworkSimulator } from "./NetworkSimulator";
 import { deviceId, markEventResolved, subscribeOutbox } from "./outbox";
 import { getSyncEngine } from "./sync";
+import { plural } from "../lib/utils";
 
 type ServerConflict = {
   event_id: string;
@@ -149,7 +150,7 @@ export function SyncCentre({ user }: { user: User }) {
       <Card className="mb-4">
         <CardHeader><CardTitle>Needs reconciliation</CardTitle></CardHeader>
         <CardContent className="grid gap-3">
-          {!serverConflicts && <p className="m-0 text-sm text-muted-foreground">Connect to review conflicts. {localConflicts} change(s) from this device are waiting.</p>}
+          {!serverConflicts && <p className="m-0 text-sm text-muted-foreground">Connect to review conflicts. {plural(localConflicts, "change")} from this device {localConflicts === 1 ? "is" : "are"} waiting.</p>}
           {serverConflicts?.length === 0 && <p className="m-0 text-sm text-muted-foreground">No offline changes are waiting for a decision.</p>}
           {serverConflicts?.map((conflict) => (
             <div
@@ -194,7 +195,7 @@ export function SyncCentre({ user }: { user: User }) {
                   <TableRow key={event.event_id}>
                     <TableCell>{event.sequence_number}</TableCell>
                     <TableCell>{EVENT_LABELS[event.event_type] ?? event.event_type}<br /><small className="text-muted-foreground">{describe(event)}</small></TableCell>
-                    <TableCell>{time(event.client_timestamp)}{event.attempts ? <><br /><small className="text-muted-foreground">{event.attempts} attempt(s)</small></> : null}</TableCell>
+                    <TableCell>{time(event.client_timestamp)}{event.attempts ? <><br /><small className="text-muted-foreground">{plural(event.attempts, "attempt")}</small></> : null}</TableCell>
                     <TableCell>
                       <Badge variant={statusVariant(event.sync_status)}>{event.sync_status}</Badge>
                       {event.server_detail && <><br /><small className="text-destructive">{event.server_detail}</small></>}
@@ -229,7 +230,7 @@ export function SyncCentre({ user }: { user: User }) {
               {historyQuery.data.map((batch) => (
                 <div key={batch.id} className="grid gap-0.5 border-t border-border py-2 text-sm">
                   <strong>{time(batch.received_at)} · {batch.device_id || "device"}</strong>
-                  <span className="text-muted-foreground">{batch.event_count} event(s): {batch.applied} applied, {batch.duplicates} duplicates, {batch.conflicts} conflicts, {batch.rejected} rejected</span>
+                  <span className="text-muted-foreground">{plural(batch.event_count, "event")}: {batch.applied} applied, {batch.duplicates} duplicates, {batch.conflicts} conflicts, {batch.rejected} rejected</span>
                 </div>
               ))}
             </>}

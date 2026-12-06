@@ -5,6 +5,7 @@ from collections import defaultdict
 from datetime import datetime, timedelta
 from statistics import median
 
+from app.services.wording import plural, times
 from app.services.analytics.facts import UNIDENTIFIED, FaultFacts, in_period
 from app.services.analytics.measures import Window, first_response_min, first_time_fix_pct, repeat_pct, restore_h
 from app.services.analytics.periods import Period
@@ -32,13 +33,13 @@ def equipment_attention(facts: list[FaultFacts], period: Period, limit: int = 10
         restore_hours = round(sum(_hours(item.restored_at, item.reported_at) for item in items if item.restored_at), 1)
         open_now = sum(not item.is_restored for item in items)
         causes = [cause for item in items for cause in item.causes]
-        reasons = [f"{len(items)} fault(s) reported"]
+        reasons = [f"{plural(len(items), 'fault')} reported"]
         if repeats:
-            reasons.append(f"{repeats} repeat(s) within 90 days")
+            reasons.append(f"{plural(repeats, 'repeat')} within 90 days")
         if came_back:
-            reasons.append(f"came back after a fix {came_back} time(s)")
+            reasons.append(f"came back after a fix {times(came_back)}")
         if failed:
-            reasons.append(f"{failed} failed attempt(s)")
+            reasons.append(plural(failed, 'failed attempt'))
         if restore_hours:
             reasons.append(f"{restore_hours} h in total to restore")
         if open_now:

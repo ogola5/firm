@@ -12,7 +12,7 @@ test("manager sees trends, attention list and data quality for all sections", as
 
   const headline = page.getByRole("region", { name: "Headline measures" });
   await expect(headline.getByText("Time to restore")).toBeVisible();
-  await expect(headline.getByText(/fault\(s\) behind this figure/).first()).toBeVisible();
+  await expect(headline.getByText(/faults? behind this figure/).first()).toBeVisible();
   // A comparison is always stated in words, never by colour alone.
   await expect(headline.getByText(/than the previous 12 weeks|Too few faults to compare|Same as the previous|No data to compare/).first()).toBeVisible();
 

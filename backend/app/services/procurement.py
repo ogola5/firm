@@ -28,6 +28,7 @@ from statistics import median
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.services.wording import plural
 from app.models import Company, Diagnosis, Equipment, Fault, Replacement, User, utc_datetime, utcnow
 from app.services.catalogue import CAUSE_CATEGORIES, type_name, type_of
 
@@ -393,7 +394,7 @@ def supplier_scorecard(db: Session, today: date | None = None) -> dict:
                 "late_now": len(late_now),
                 "enough": enough,
                 "note": "" if enough else ("Nothing delivered yet" if not delivered
-                                           else f"Only {_count(len(delivered), 'delivery', 'deliveries')}: too few to judge"),
+                                           else f"Only {plural(len(delivered), 'delivery', 'deliveries')}: too few to judge"),
             })
         if "CONTRACTOR" in kinds:
             mine = [item for item in items if item.contractor_id == company.id and item.installed_at]
@@ -409,7 +410,7 @@ def supplier_scorecard(db: Session, today: date | None = None) -> dict:
                 "id": company.id, "name": company.name, "jobs": len(mine), "came_back": len(came_back),
                 "median_fit_days": _median([value for value in fit_days if value is not None]),
                 "equipment_installed": units, "enough": enough,
-                "note": "" if enough else ("No jobs recorded yet" if not mine else f"Only {_count(len(mine), 'job')}: too few to judge"),
+                "note": "" if enough else ("No jobs recorded yet" if not mine else f"Only {plural(len(mine), 'job')}: too few to judge"),
             })
     vendors.sort(key=lambda row: (not row["enough"], -(row["on_time_share"] or 0), row["name"]))
     contractors.sort(key=lambda row: (not row["enough"], row["came_back"], row["name"]))
@@ -421,10 +422,6 @@ def supplier_scorecard(db: Session, today: date | None = None) -> dict:
                  f"fitted that had a fault within {CAME_BACK_DAYS} days (operating errors not counted). "
                  f"Judged only with at least {MIN_DELIVERIES} records."),
     }
-
-
-def _count(number: int, one: str, many: str | None = None) -> str:
-    return f"{number} {one if number == 1 else (many or one + 's')}"
 
 
 def equipment_origin(db: Session, equipment: Equipment, today: date | None = None) -> dict:

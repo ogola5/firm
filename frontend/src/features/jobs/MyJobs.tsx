@@ -11,7 +11,7 @@ import { EmptyState, Page, PageHeader } from "../../components/ui/page";
 import { shortEffect, spokenTime } from "../../lib/format";
 import { OFFLINE_SAVED } from "../../lib/messages";
 import { errorMessage } from "../../lib/query";
-import { cn } from "../../lib/utils";
+import { cn, times } from "../../lib/utils";
 import { api, isOfflineError } from "../../offline/api";
 import { queueFaultAction } from "../../offline/outbox";
 import { EMPTY_JOBS, skippedProcedures, useMyJobs, type Job } from "./data";
@@ -145,7 +145,7 @@ export function MyJobs({ user, before, after }: { user: User; before?: ReactNode
         {jobs.to_write_up.length > 0 && (
           <Section title="To write up" count={jobs.to_write_up.length} tone="warning" hint="Your job now. Open it for the notes, to call someone in or to ask your Chief Technician for help. The times you enter are the times things happened.">
             {jobs.to_write_up.map((job) => (
-              <JobRow key={job.fault_id} job={job} meta={<>You took it {spokenTime(job.acknowledged_at)}{job.seen_before ? ` · seen ${job.seen_before} time(s) before in 90 days` : ""}</>}>
+              <JobRow key={job.fault_id} job={job} meta={<>You took it {spokenTime(job.acknowledged_at)}{job.seen_before ? ` · seen ${times(job.seen_before)} before in 90 days` : ""}</>}>
                 <Button asChild><Link to={`/jobs/${encodeURIComponent(job.fault_id)}/write-up`}>Write up visit</Link></Button>
                 <Button variant="outline" asChild><Link to={`/faults?mode=history&fault=${encodeURIComponent(job.fault_id)}`}>Open the job</Link></Button>
                 <PrintCardLink faultId={job.fault_id} />

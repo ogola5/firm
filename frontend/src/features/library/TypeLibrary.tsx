@@ -15,6 +15,7 @@ import { useDebounced } from "../../lib/hooks";
 import { SystemsList } from "./SystemPage";
 import { errorMessage } from "../../lib/query";
 import { api } from "../../offline/api";
+import { plural } from "../../lib/utils";
 
 /**
  * The knowledge library organised the way a problem arrives: equipment type -> problem -> what now.
@@ -79,7 +80,7 @@ function LibrarySearchResults({ query }: { query: string }) {
   return (
     <Card className="mb-4" aria-label="Search results">
       <CardHeader className="pb-2">
-        <CardTitle className="text-base">{results.isLoading ? "Searching…" : `${rows.length} result(s) for “${query}”`}</CardTitle>
+        <CardTitle className="text-base">{results.isLoading ? "Searching…" : `${plural(rows.length, "result")} for “${query}”`}</CardTitle>
         <CardDescription>Cases, procedures, expert knowledge and older instructions. Shorthand works: “vfd”, “drive”, “hot”, “comms”.</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-2 pt-0">
@@ -145,13 +146,13 @@ export function LibraryIndex({ user }: { user: User }) {
               <span className="text-xs font-bold text-muted-foreground">{row.code}</span>
             </div>
             <div className="text-sm text-muted-foreground">
-              {row.equipment_count} item(s) · {row.faults_last_year} fault(s) in the last year{row.open_faults ? ` · ${row.open_faults} open now` : ""}
+              {plural(row.equipment_count, "item")} · {plural(row.faults_last_year, "fault")} in the last year{row.open_faults ? ` · ${row.open_faults} open now` : ""}
             </div>
             <div className="flex flex-wrap gap-1.5 text-xs">
-              <Badge variant={row.procedures ? "success" : "outline"} className="normal-case">{row.procedures} procedure(s)</Badge>
+              <Badge variant={row.procedures ? "success" : "outline"} className="normal-case">{plural(row.procedures, "procedure")}</Badge>
               {row.fading_procedures > 0 && <Badge variant="warning" className="normal-case">{row.fading_procedures} need checking</Badge>}
-              {row.expert_notes > 0 && <Badge variant="outline" className="normal-case">{row.expert_notes} expert note(s)</Badge>}
-              {row.drawing_differences > 0 && <Badge variant="outline" className="normal-case">{row.drawing_differences} drawing difference(s)</Badge>}
+              {row.expert_notes > 0 && <Badge variant="outline" className="normal-case">{plural(row.expert_notes, "expert note")}</Badge>}
+              {row.drawing_differences > 0 && <Badge variant="outline" className="normal-case">{plural(row.drawing_differences, "drawing difference")}</Badge>}
             </div>
             <div className="text-xs text-muted-foreground">
               {row.owner ? <>Knowledge owner: <span className="font-semibold text-foreground">{row.owner.name}</span></> : "No knowledge owner yet"}
@@ -227,7 +228,7 @@ function SymptomSection({ item, canWithdraw, onChanged }: { item: Symptom; canWi
     <Card aria-label={`Problem: ${item.symptom}`}>
       <CardHeader className="pb-2">
         <CardTitle className="text-xl">{item.symptom}</CardTitle>
-        <CardDescription>{item.faults} fault(s) on record{item.last_seen ? `, last ${day(item.last_seen)}` : ""}</CardDescription>
+        <CardDescription>{plural(item.faults, "fault")} on record{item.last_seen ? `, last ${day(item.last_seen)}` : ""}</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-4">
         {item.causes.length > 0 && (
@@ -236,7 +237,7 @@ function SymptomSection({ item, canWithdraw, onChanged }: { item: Symptom; canWi
             <ol className="m-0 grid gap-1.5 pl-5">
               {item.causes.map((cause) => (
                 <li key={cause.cause}>
-                  <strong>{cause.cause}</strong> <span className="text-sm text-muted-foreground">· confirmed {cause.confirmed} of {cause.seen} time(s){cause.category ? ` · ${cause.category}` : ""}</span>
+                  <strong>{cause.cause}</strong> <span className="text-sm text-muted-foreground">· confirmed {cause.confirmed} of {plural(cause.seen, "time")}{cause.category ? ` · ${cause.category}` : ""}</span>
                   {cause.also_recorded_as.length > 0 && <div className="text-xs text-muted-foreground">Also recorded as: {cause.also_recorded_as.join("; ")}</div>}
                   {cause.first_check && <div className="text-sm">Check first: {cause.first_check}</div>}
                 </li>
@@ -281,14 +282,14 @@ function SymptomSection({ item, canWithdraw, onChanged }: { item: Symptom; canWi
         )}
         {item.cases.length > 0 && (
           <details>
-            <summary className="cursor-pointer text-sm font-bold">What happened: {item.cases.length} recent case(s)</summary>
+            <summary className="cursor-pointer text-sm font-bold">What happened: {plural(item.cases.length, "recent case")}</summary>
             <ul className="m-0 mt-2 grid gap-2 pl-0">
               {item.cases.map((row) => (
                 <li key={row.id} className="list-none rounded-md border border-border p-2 text-sm">
                   <Link to={`/faults?mode=history&fault=${row.id}`} className="font-bold">{row.reference}</Link> · {row.equipment_tag} · {day(row.reported_at)}{row.region ? ` · ${row.region}` : ""}
                   {row.description && <div>{row.description}</div>}
                   <div className="text-muted-foreground">
-                    {row.cause && <>Cause: {row.cause}. </>}{row.failed_attempts > 0 && <>{row.failed_attempts} attempt(s) didn't work. </>}{row.fixed_by && <>Fixed by: {row.fixed_by}</>}
+                    {row.cause && <>Cause: {row.cause}. </>}{row.failed_attempts > 0 && <>{plural(row.failed_attempts, "attempt")} didn't work. </>}{row.fixed_by && <>Fixed by: {row.fixed_by}</>}
                   </div>
                 </li>
               ))}
@@ -350,7 +351,7 @@ export function TypeLibraryPage({ user }: { user: User }) {
       <Link to="/library" className="text-sm font-bold">‹ Library</Link>
       <PageHeader
         className="mt-2"
-        eyebrow={data ? `${data.sections.join(", ")} · ${data.equipment.length} item(s) · ${data.faults} fault(s) on record` : "Library"}
+        eyebrow={data ? `${data.sections.join(", ")} · ${plural(data.equipment.length, "item")} · ${plural(data.faults, "fault")} on record` : "Library"}
         title={data?.name ?? "Loading…"}
         description="Pick the problem you are seeing. Similar is not the same: check before you act."
       />
@@ -436,7 +437,7 @@ export function KnowledgeImpactPanel({ user }: { user: User }) {
       <CardHeader className="pb-2">
         <CardTitle className="flex items-center gap-2 text-base"><Sparkles className="size-4 text-primary" />Your knowledge at work</CardTitle>
         {data.helped_total > 0 && (
-          <CardDescription>Your procedures helped colleagues fix {data.helped_total} fault(s){data.helped_last_90_days ? `, ${data.helped_last_90_days} in the last 90 days` : ""}. Thank you.</CardDescription>
+          <CardDescription>Your procedures helped colleagues fix {plural(data.helped_total, "fault")}{data.helped_last_90_days ? `, ${data.helped_last_90_days} in the last 90 days` : ""}. Thank you.</CardDescription>
         )}
       </CardHeader>
       <CardContent className="grid gap-2 pt-0 text-sm">

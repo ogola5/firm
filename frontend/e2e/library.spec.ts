@@ -23,7 +23,7 @@ test("a technician on a phone finds what worked and what didn't for a pump that 
   // Search what we have learnt, in shorthand: "drive hot trip" finds the drive that tripped on overtemperature.
   await page.getByLabel("Search the library").fill("drive hot trip");
   const results = page.getByLabel("Search results");
-  await expect(results.getByText(/result\(s\) for/)).toBeVisible();
+  await expect(results.getByText(/results? for/)).toBeVisible();
   await expect(results.locator("mark").first()).toBeVisible();
   await expect(results.getByText(/overtemperature/i).first()).toBeVisible();
   await page.screenshot({ path: `${dir}/1b-search-phone.png`, fullPage: true });

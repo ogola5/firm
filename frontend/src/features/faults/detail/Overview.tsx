@@ -10,7 +10,7 @@ import { Field, Input, NativeSelect } from "../../../components/ui/form-controls
 import { useDebounced } from "../../../lib/hooks";
 import { OFFLINE_SAVED } from "../../../lib/messages";
 import { type DataRow } from "../../../lib/types";
-import { cn } from "../../../lib/utils";
+import { cn, plural } from "../../../lib/utils";
 import { api, isOfflineError } from "../../../offline/api";
 import { queueFaultAction } from "../../../offline/outbox";
 import { ALL_SECTIONS, useDetail } from "./context";
@@ -152,7 +152,7 @@ export function Overview({ error }: { error: string }) {
           )}
           {context.previous_faults.length > 0 && (
             <Alert variant="warning" className="mt-3">
-              Seen before on this equipment: {context.previous_faults.length} earlier report(s). See “What we know” before repeating work.
+              Seen before on this equipment: {plural(context.previous_faults.length, "earlier report")}. See “What we know” before repeating work.
             </Alert>
           )}
           {can.canTriageCurrent && !offline && <TriageForm />}

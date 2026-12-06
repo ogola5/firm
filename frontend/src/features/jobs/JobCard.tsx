@@ -8,6 +8,7 @@ import { shortEffect, spokenTime } from "../../lib/format";
 import { errorMessage } from "../../lib/query";
 import { type DataRow } from "../../lib/types";
 import { loadFaultContext } from "../faults/detail/context";
+import { times } from "../../lib/utils";
 
 const Line = () => <div className="h-7 border-b-[1.5px] border-black" />;
 
@@ -95,7 +96,7 @@ export function JobCard({ user }: { user: User }) {
         <section className="grid gap-1">
           <div className="text-[13px] font-extrabold tracking-[0.1em]">FROM LAST TIME ON THIS EQUIPMENT</div>
           {!previous.length && <div>No earlier reports on this equipment.</div>}
-          {previous.length > 0 && <div>Seen {context.previous_faults.length} time(s) before.</div>}
+          {previous.length > 0 && <div>Seen {times(context.previous_faults.length)} before.</div>}
           {previous.map((item) => (
             <div key={String(item.id)}>
               {spokenTime(item.created_at).replace(/ \d\d:\d\d$/, "")}: {String(((item.diagnoses || []) as DataRow[])[0]?.possible_cause ?? item.symptom)}.{" "}

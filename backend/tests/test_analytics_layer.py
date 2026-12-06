@@ -137,9 +137,9 @@ def test_equipment_needing_attention_ranks_with_reasons():
     period = period_from_days((NOW - timedelta(days=60)).date(), NOW.date())
     ranked = equipment_attention(facts, period)
     assert ranked[0]["equipment_tag"] == "11-MOV-601"
-    assert "2 fault(s) reported" in ranked[0]["reasons"]
-    assert "1 repeat(s) within 90 days" in ranked[0]["reasons"]
-    assert "came back after a fix 1 time(s)" in ranked[0]["reasons"]
+    assert "2 faults reported" in ranked[0]["reasons"]
+    assert "1 repeat within 90 days" in ranked[0]["reasons"]
+    assert "came back after a fix once" in ranked[0]["reasons"]
     assert ranked[0]["common_cause"] == "Loose terminal"
 
 

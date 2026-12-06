@@ -13,7 +13,7 @@ import { Page } from "../../components/ui/page";
 import { clockTime, isoFromDayAndTime, shortEffect, spokenTime } from "../../lib/format";
 import { errorMessage } from "../../lib/query";
 import { type DataRow } from "../../lib/types";
-import { cn } from "../../lib/utils";
+import { cn, plural, times } from "../../lib/utils";
 import { api, isOfflineError } from "../../offline/api";
 import { queueVisit } from "../../offline/outbox";
 import { loadFaultContext } from "../faults/detail/context";
@@ -35,7 +35,7 @@ function HistoryPanel({ context }: { context: { previous_faults: DataRow[]; appr
     <aside aria-label="History of this equipment" className="grid content-start gap-3 rounded-xl border border-border bg-card p-5 text-sm">
       <h2 className="m-0 text-base">From last time on this equipment</h2>
       {!previous.length && <p className="m-0 text-muted-foreground">No earlier reports on this equipment.</p>}
-      {previous.length > 0 && <Alert variant="warning">Seen {context.previous_faults.length} time(s) before.</Alert>}
+      {previous.length > 0 && <Alert variant="warning">Seen {times(context.previous_faults.length)} before.</Alert>}
       {previous.map((fault) => (
         <div key={String(fault.id)} className="grid gap-1 border-b border-border pb-3 last:border-0">
           <strong>{spokenTime(fault.created_at).replace(/ \d\d:\d\d$/, "")} · {String(((fault.diagnoses || []) as DataRow[])[0]?.possible_cause ?? fault.symptom)}</strong>
@@ -180,7 +180,7 @@ export function WriteUpVisit({ user }: { user: User }) {
                   </div>
                   {saved.offline && <p className="m-0 font-semibold text-warning">Saved on this computer; it is sent when you reconnect.</p>}
                   <p className="m-0">
-                    {filled.length} step(s) recorded, including what didn't work.{" "}
+                    {plural(filled.length, "step")} recorded, including what didn't work.{" "}
                     {saved.signoff
                       ? "It is back in service now. Your Chief Technician checks the write-up later, and a procedure draft is waiting for you in My jobs."
                       : "The job stays in My jobs until it is fixed or handed on."}

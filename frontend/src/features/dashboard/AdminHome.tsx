@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "../..
 import { Page, PageHeader, Stat } from "../../components/ui/page";
 import { api } from "../../offline/api";
 import { PeopleSummary } from "../people/People";
+import { plural } from "../../lib/utils";
 
 type Request = { account_status: string };
 type Summary = { total_accounts: number; active_accounts: number; inactive_accounts: number };
@@ -39,8 +40,8 @@ export function AdminHome({ user }: { user: User }) {
     !h.database.ok && "the database is not answering",
     h.database.migration.current !== null && !h.database.migration.up_to_date && "the database needs its latest migration",
     h.scheduler.enabled && h.scheduler.last_error && "the background timer failed last time",
-    h.sync.conflicts_waiting > 0 && `${h.sync.conflicts_waiting} offline change(s) wait for a decision`,
-    h.errors.length > 0 && `${h.errors.length} recent error(s)`,
+    h.sync.conflicts_waiting > 0 && `${plural(h.sync.conflicts_waiting, "offline change")} ${h.sync.conflicts_waiting === 1 ? "waits" : "wait"} for a decision`,
+    h.errors.length > 0 && plural(h.errors.length, "recent error"),
   ].filter(Boolean) as string[] : [];
 
   return (
@@ -67,7 +68,7 @@ export function AdminHome({ user }: { user: User }) {
         </CardHeader>
         <CardContent className="grid gap-3">
           {waiting > 0
-            ? <Alert variant="warning">{waiting} request(s) waiting for your decision.</Alert>
+            ? <Alert variant="warning">{plural(waiting, "request")} waiting for your decision.</Alert>
             : requests.data && <p className="m-0 text-sm text-muted-foreground">No requests waiting.</p>}
           <Button asChild className="justify-self-start"><Link to="/people">Open user management</Link></Button>
         </CardContent>

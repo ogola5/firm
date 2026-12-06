@@ -1,5 +1,6 @@
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { formatValue } from "../../features/analytics/SummaryTile";
+import { plural } from "../../lib/utils";
 
 /** One measure over time. Single series, so no legend: the title names it. */
 const LINE = "#2c6688"; // 6.24:1 on the white card
@@ -19,7 +20,7 @@ function TooltipBody({ active, payload, unit }: { active?: boolean; payload?: Ar
     <div className="rounded-md border border-border bg-card px-3 py-2 text-xs shadow-md">
       <div className="font-semibold">{point.label}{coverage(point)}</div>
       <div>{point.value == null ? "No data" : `${formatValue(point.value, unit)}`}</div>
-      <div className="text-muted-foreground">{point.n} fault(s)</div>
+      <div className="text-muted-foreground">{plural(point.n, "fault")}</div>
     </div>
   );
 }
@@ -84,7 +85,7 @@ export function TrendLine({ title, unit, points, width }: { title: string; unit:
         <p className="m-0 mt-1 text-xs text-muted-foreground">Hollow points cover only part of a {granularityWord(points)}; counts there are not comparable.</p>
       )}
       <details className="mt-1 text-xs text-muted-foreground print:hidden">
-        <summary className="cursor-pointer">Show as table ({total} fault(s) in total)</summary>
+        <summary className="cursor-pointer">Show as table ({plural(total, "fault")} in total)</summary>
         <table className="mt-2 w-full text-sm">
           <caption className="sr-only">{title}</caption>
           <thead>
