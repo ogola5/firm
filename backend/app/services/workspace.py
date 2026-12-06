@@ -107,11 +107,9 @@ def capabilities(key: str, permissions: list[str]) -> list[str]:
     if key in ("technician_ct", "chief_engineer", "system_administrator", "maintenance_manager", "general_manager_om", "supervisor"):
         can.add("drawings.queue")
     if key == "hr_officer":
-        can.update({"points.manage", "expertise.view", "people.retirement"})
+        can.update({"points.manage", "expertise.view"})
     if key in ("hr_officer", "maintenance_manager", "general_manager_om", "supervisor", "system_administrator"):
         can.add("points.view_all")
-    if key == "system_administrator":
-        can.add("people.retirement")
     # Escalation: CT -> regional Senior Engineer -> section Chief Engineer (services/escalation.py).
     if key in ("senior_engineer", "chief_engineer", "maintenance_manager", "general_manager_om", "supervisor", "system_administrator"):
         can.add("escalations.view")

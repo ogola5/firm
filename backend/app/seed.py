@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import timedelta
 from sqlalchemy import select
 import bcrypt
 import uuid
@@ -555,17 +555,11 @@ def _slug(section: str) -> str:
 
 
 def seed_knowledge_capture(db) -> None:
-    """Illustrative retirements, drawings, drawing differences, an expert session, a question and an award."""
+    """Illustrative drawings, drawing differences, an expert session, a question and an award."""
     if db.query(Drawing).count():
         return
     now = utcnow()
     by_tag = {item.tag: item for item in db.scalars(select(Equipment))}
-    # HR has recorded two people retiring soon (illustrative).
-    for user_id, retires in (("USER-pt-systems-automation", date(2026, 12, 31)), ("USER-senior-engineer-systems-automation", date(2027, 3, 31)),
-                             ("USER-engineer-electrical", date(2028, 6, 30))):
-        person = db.get(User, user_id)
-        if person:
-            person.retirement_date = retires
 
     # Placeholder drawing register: paper drawings awaiting KPC's digitisation.
     drawings = [
@@ -617,7 +611,7 @@ def seed_knowledge_capture(db) -> None:
             verified_at=reported + timedelta(days=1) if status == "VERIFIED" else None,
         ))
 
-    # An approved expert session from someone retiring soon, written up by a junior colleague.
+    # An approved expert session from an experienced colleague, written up by a junior colleague.
     rtu = by_tag.get("RTU-201")
     if rtu:
         slug = _slug(rtu.section)

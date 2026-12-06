@@ -1,8 +1,7 @@
-"""Expert knowledge: at risk, expert sessions, Ask the expert, retirement dates and shadowing."""
+"""Expert knowledge: know-how held by few, expert sessions, Ask the expert, and pairing colleagues on jobs."""
 from __future__ import annotations
 
 import uuid
-from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
@@ -13,7 +12,7 @@ from app.db import db_dep
 from app.deps import current_user
 from app.models import ExpertAnswer, ExpertQuestion, ExpertSession, Fault, FaultAssignment, User, utcnow
 from app.services.access import SECTIONS, TECHNICAL_ROLES, require_fault_scope, require_roles, role_definition, role_key
-from app.services.audit import add_event, audit_user_change
+from app.services.audit import add_event
 from app.services.catalogue import type_name
 from app.services.expertise import equipment_types, knowledge_at_risk
 from app.services.workspace import ANALYTICS_ORG_WIDE
@@ -52,10 +51,6 @@ class AnswerCreate(BaseModel):
     text: str = Field(min_length=5, max_length=4000)
 
 
-class RetirementUpdate(BaseModel):
-    retirement_date: date | None = None
-
-
 class AdviserUpdate(BaseModel):
     adviser_id: str | None = None
 
@@ -79,7 +74,6 @@ def session_payload(db: Session, item: ExpertSession) -> dict:
     return {
         "id": item.id, "title": item.title, "equipment_type": item.equipment_type, "equipment_type_name": type_name(item.equipment_type),
         "section": item.section, "expert_id": item.expert_id, "expert": expert.display_name if expert else "",
-        "expert_retirement_date": expert.retirement_date.isoformat() if expert and expert.retirement_date else None,
         "scribe": name_of(db, item.scribe_id), "how_it_fails": item.how_it_fails, "first_checks": item.first_checks,
         "what_fools_people": item.what_fools_people, "tricks": item.tricks, "parts": item.parts, "safety": item.safety,
         "status": item.status, "reviewer": name_of(db, item.reviewer_id), "review_note": item.review_note,
@@ -92,8 +86,8 @@ def at_risk(section: str = "", user: User = Depends(current_user), db: Session =
     require_roles(user, *TECHNICAL_ROLES, *ANALYTICS_ORG_WIDE, "general_manager_om", "hr_officer")
     scope = scope_section(user, section)
     return {"rows": knowledge_at_risk(db, scope), "scope": f"{scope} section" if scope else "All sections",
-            "rule": "People retiring within 3 years (dates set by HR). HIGH: half or more of the successful fixes are theirs and "
-                    "at most one other person has fixed it, or nothing is written down."}
+            "rule": "From the work records only. Share this first: one or two people have done all the fixes and nothing is "
+                    "written down. Worth sharing: one or two people, or nothing written, or most fixes by the same two people."}
 
 
 @router.get("/api/v1/expertise/types")
@@ -109,8 +103,8 @@ def people(section: str = "", user: User = Depends(current_user), db: Session = 
     query = select(User).where(User.active == 1, User.role.in_(TECHNICAL_ROLES)).order_by(User.section, User.display_name)
     if section:
         query = query.where(User.section == section)
-    return [{"id": item.id, "name": item.display_name, "role_label": role_definition(item)["label"], "section": item.section,
-             "retirement_date": item.retirement_date.isoformat() if item.retirement_date else None} for item in db.scalars(query)]
+    return [{"id": item.id, "name": item.display_name, "role_label": role_definition(item)["label"], "section": item.section}
+            for item in db.scalars(query)]
 
 
 @router.get("/api/v1/expertise/sessions")
@@ -235,19 +229,6 @@ def accept(answer_id: str, user: User = Depends(current_user), db: Session = Dep
     question.status = "ANSWERED"
     db.commit()
     return question_payload(db, question, user)
-
-
-@router.patch("/api/v1/users/{user_id}/retirement")
-def set_retirement(user_id: str, req: RetirementUpdate, user: User = Depends(current_user), db: Session = Depends(db_dep)):
-    """HR records when someone retires, so their knowledge can be captured in time."""
-    require_roles(user, "hr_officer", "system_administrator")
-    target = db.get(User, user_id)
-    if not target:
-        raise HTTPException(status_code=404, detail="Person not found")
-    target.retirement_date = req.retirement_date
-    audit_user_change(db, user.id, "RETIREMENT_DATE_SET", target, {"retirement_date": req.retirement_date.isoformat() if req.retirement_date else None})
-    db.commit()
-    return {"id": target.id, "retirement_date": target.retirement_date.isoformat() if target.retirement_date else None}
 
 
 @router.patch("/api/v1/faults/{fault_id}/assignments/{assignment_id}/adviser")

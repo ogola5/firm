@@ -56,8 +56,6 @@ class User(Base):
     last_login_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     password_changed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=True)
-    # Set by HR: used to find knowledge at risk of leaving with the person.
-    retirement_date: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
     # Western, Nairobi or Coast for regional staff (ST/PT/CT/AE/E/SE); empty for CE and company-wide roles.
     region: Mapped[str] = mapped_column(String, default="")
     requested_region: Mapped[str] = mapped_column(String, default="")

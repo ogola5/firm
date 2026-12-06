@@ -37,7 +37,7 @@ export const STORY: Chapter[] = [
   },
   {
     title: "Legacy systems: what is not on the drawings", who: "Systems Automation", username: "automation", path: "/library/systems/SYS-L4-PUMP-A",
-    notice: ["How the parts connect, known limitations, and every change over the years.", "Knowledge from retiring staff is credited by name."],
+    notice: ["How the parts connect, known limitations, and every change over the years.", "Know-how from experienced colleagues is credited by name."],
   },
   {
     title: "Escalation only when it is needed", who: "Senior Engineer", username: "senior-engineer-mechanical", path: "/escalations",

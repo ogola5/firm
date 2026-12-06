@@ -16,9 +16,9 @@ import { api } from "../../offline/api";
 const SECTIONS = ["Systems Automation", "Electrical", "Mechanical"];
 
 type RiskRow = {
-  section: string; equipment_type: string; equipment_type_name: string; level: "HIGH" | "MEDIUM" | "LOW"; share_retiring: number;
-  successful_fixes: number; other_fixers: number; procedures: number; expert_sessions: number;
-  experts: Array<{ user_id: string; name: string; retirement_date: string; fixes: number }>; reasons: string[]; suggestion: string;
+  section: string; equipment_type: string; equipment_type_name: string; level: "HIGH" | "MEDIUM" | "LOW"; share_top: number;
+  successful_fixes: number; people: number; procedures: number; expert_sessions: number;
+  experts: Array<{ user_id: string; name: string; fixes: number }>; reasons: string[]; suggestion: string;
 };
 type Session = {
   id: string; title: string; equipment_type: string; equipment_type_name: string; section: string; expert: string; scribe: string;
@@ -29,28 +29,28 @@ type Question = {
   id: string; equipment_type: string; equipment_type_name: string; section: string; asked_by: string; text: string; status: string; created_at: string;
   answers: Array<{ id: string; author: string; text: string; accepted: boolean; can_accept: boolean; created_at: string }>;
 };
-type Person = { id: string; name: string; role_label: string; section: string; retirement_date: string | null };
+type Person = { id: string; name: string; role_label: string; section: string };
 type EquipmentType = { code: string; name: string; section: string; count: number };
 
-type Tab = "risk" | "sessions" | "ask" | "retirement";
+type Tab = "risk" | "sessions" | "ask";
 
 function AtRisk({ user }: { user: User }) {
   const risk = useQuery({ queryKey: ["expertise", "at-risk"], queryFn: () => api<{ rows: RiskRow[]; scope: string; rule: string }>("/api/v1/expertise/at-risk") });
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Knowledge at risk · {risk.data?.scope ?? user.access.scope}</CardTitle>
-        <CardDescription>{risk.data?.rule}</CardDescription>
+        <CardTitle>Known by few · {risk.data?.scope ?? user.access.scope}</CardTitle>
+        <CardDescription>Equipment that only one or two people have fixed, and how much of it is written down. {risk.data?.rule}</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-0 pt-0">
         {risk.isError && <Alert variant="destructive">{errorMessage(risk.error, "Not available.")}</Alert>}
-        {risk.data && !risk.data.rows.length && <p className="m-0 text-sm text-muted-foreground">No equipment depends mainly on people retiring soon. (HR sets retirement dates.)</p>}
+        {risk.data && !risk.data.rows.length && <p className="m-0 text-sm text-muted-foreground">Nothing yet: as faults are fixed, equipment known by only a few people shows here.</p>}
         {risk.data?.rows.map((row) => (
           <article key={`${row.section}-${row.equipment_type}`} aria-label={`${row.equipment_type_name} in ${row.section}`} className="grid gap-1 border-b border-border py-3 text-sm last:border-0">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <strong>{row.equipment_type_name} <span className="font-normal text-muted-foreground">· {row.section}</span></strong>
               <Badge variant={row.level === "HIGH" ? "destructive" : row.level === "MEDIUM" ? "warning" : "success"} className="normal-case">
-                {row.level === "HIGH" ? "High risk" : row.level === "MEDIUM" ? "Some risk" : "Covered"}
+                {row.level === "HIGH" ? "Share this first" : row.level === "MEDIUM" ? "Worth sharing" : "Well shared"}
               </Badge>
             </div>
             {row.reasons.map((reason) => <span key={reason}>{reason}</span>)}
@@ -125,7 +125,7 @@ function NewSession({ user, onSaved }: { user: User; onSaved: () => void }) {
             <NativeSelect value={form.expert_id} onChange={set("expert_id")}>
               <option value="">Choose…</option>
               {people.data?.map((person) => (
-                <option key={person.id} value={person.id}>{person.name} · {person.role_label}{person.retirement_date ? ` · retires ${new Date(person.retirement_date).toLocaleDateString("en-GB", { month: "short", year: "numeric" })}` : ""}</option>
+                <option key={person.id} value={person.id}>{person.name} · {person.role_label}</option>
               ))}
             </NativeSelect>
           </Field>
@@ -284,53 +284,22 @@ function Ask({ user }: { user: User }) {
   );
 }
 
-function Retirements() {
-  const queryClient = useQueryClient();
-  const people = useQuery({ queryKey: ["expertise", "people"], queryFn: () => api<Person[]>("/api/v1/expertise/people") });
-  const [dates, setDates] = useState<Record<string, string>>({});
-  const [message, setMessage] = useState("");
-  async function save(person: Person) {
-    const value = dates[person.id] ?? person.retirement_date ?? "";
-    await api(`/api/v1/users/${person.id}/retirement`, { method: "PATCH", body: JSON.stringify({ retirement_date: value || null }) });
-    setMessage(`Saved for ${person.name}.`);
-    await queryClient.invalidateQueries({ queryKey: ["expertise"] });
-  }
-  return (
-    <Card>
-      <CardHeader><CardTitle>Retirement dates</CardTitle><CardDescription>Used only to find knowledge that should be captured before someone leaves.</CardDescription></CardHeader>
-      <CardContent className="grid gap-2 pt-0">
-        {message && <Alert variant="success">{message}</Alert>}
-        {people.data?.map((person) => (
-          <div key={person.id} className="flex flex-wrap items-end gap-3 border-b border-border py-2 text-sm last:border-0">
-            <span className="min-w-[16rem] flex-1"><strong>{person.name}</strong><br /><span className="text-muted-foreground">{person.role_label} · {person.section}</span></span>
-            <Input type="date" aria-label={`Retirement date for ${person.name}`} className="w-44" value={dates[person.id] ?? person.retirement_date ?? ""}
-              onChange={(event) => setDates({ ...dates, [person.id]: event.target.value })} />
-            <Button size="sm" variant="outline" onClick={() => void save(person)}>Save</Button>
-          </div>
-        ))}
-      </CardContent>
-    </Card>
-  );
-}
-
-/** Capture what experienced (and retiring) staff know, and share it. */
+/** What experienced colleagues know, shared so everyone can use it. Anyone can share; their names stay on it. */
 export function Expertise({ user }: { user: User }) {
   const [params, setParams] = useSearchParams();
   const tabs = [
-    { value: "risk" as const, label: "Knowledge at risk" },
+    { value: "risk" as const, label: "Known by few" },
     ...(user.role !== "hr_officer" ? [{ value: "sessions" as const, label: "Expert sessions" }, { value: "ask" as const, label: "Ask the expert" }] : []),
-    ...(can(user, "people.retirement") ? [{ value: "retirement" as const, label: "Retirement dates" }] : []),
   ];
   const tab = (tabs.find((item) => item.value === params.get("tab"))?.value ?? "risk") as Tab;
   return (
     <Page>
       <PageHeader eyebrow={`${user.access.level} · ${user.access.scope}`} title="Expert knowledge"
-        description="What experienced colleagues know, written down before it retires with them. Their names stay on it." />
+        description="What experienced colleagues know, shared so everyone can use it. Anyone can share what they know; their names stay on it." />
       <ChoiceButtons label="Expert knowledge pages" options={tabs} value={tab} onChange={(value) => setParams({ tab: value })} className="mb-4" />
       {tab === "risk" && <AtRisk user={user} />}
       {tab === "sessions" && <Sessions user={user} />}
       {tab === "ask" && <Ask user={user} />}
-      {tab === "retirement" && <Retirements />}
     </Page>
   );
 }

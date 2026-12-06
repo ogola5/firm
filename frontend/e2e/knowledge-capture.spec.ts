@@ -1,5 +1,5 @@
 /**
- * Retiring expertise, drawing differences, points and awards, and the "likely to fail" list.
+ * Know-how held by few, expert sessions, drawing differences, points and awards, and the "likely to fail" list.
  */
 import { expect, test } from "@playwright/test";
 import { apiGet, apiPost, apiToken, menuLink, signIn, type Row } from "./helpers";
@@ -61,14 +61,11 @@ test("an expert session goes from write-up to the library after the chief approv
   await expect(page.getByRole("article", { name: title }).getByText("In the library")).toBeVisible();
 });
 
-test("HR sets a retirement date, redeems points and records an award the whole company can see", async ({ page }) => {
+test("HR sees where know-how is held by few, redeems points and records an award the whole company can see", async ({ page }) => {
   await signIn(page, "hr");
   await (await menuLink(page, "Expert knowledge")).click();
-  await page.getByRole("button", { name: "Retirement dates" }).click();
-  const dateField = page.getByLabel(/Retirement date for Demo Chief Engineer \(Mechanical\)/);
-  await dateField.fill("2028-09-30");
-  await dateField.locator("xpath=..").getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText(/Saved for Demo Chief Engineer \(Mechanical\)/)).toBeVisible();
+  await expect(page.getByText(/Known by few/).first()).toBeVisible();
+  await expect(page.getByText(/[Rr]etir/)).toHaveCount(0); // no talk of anyone leaving
 
   await (await menuLink(page, "Recognition")).click();
   const table = page.getByRole("table");

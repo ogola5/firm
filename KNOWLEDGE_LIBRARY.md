@@ -64,7 +64,7 @@ Knowledge is shared across all sections and regions: a fix learnt at the Coast h
 
 - **Leaders quote it.** Senior and Chief Engineers referring to library entries in meetings is what makes technicians use it.
 - **Champions:** one respected champion per region (Western, Nairobi, Coast).
-- **Retiring staff:** a dignified handover, framed as their legacy and credited by name.
+- **Experienced colleagues:** sharing what they know is recognised and credited by name, at any point in their career.
 - **Good first entries:** the first entries must be genuinely useful. The first few looks decide whether people come back.
 
 ## API

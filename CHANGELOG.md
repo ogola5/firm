@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-09 — Know-how is shared, not tied to anyone leaving
+
+- **Known by few** replaces "Knowledge at risk". It lists equipment that only one or two people have fixed, and how much is written down, from the work records alone. The ratings are "Share this first", "Worth sharing" and "Well shared". The suggestion is to ask those colleagues to share an expert session and pair someone with them.
+- **No personal leaving dates:**
+  - The HR "Retirement dates" tab, its endpoint and the stored dates are removed. Migration 0016 drops `users.retirement_date` and deletes the audit lines that recorded setting it.
+  - Adviser and expert pick-lists no longer show such dates.
+- **Wording:** "experienced colleagues" and "who knows it best" throughout, and anyone can share what they know.
+
 ## 2026-12-08 — Ask: an assistant that answers from our own records
 
 - **Ask** (header, every screen): ask about equipment, a system or a fault. For example "How does line 4 pump A work, what are its parts?" or "Tank valves are closing on their own: what could be the cause and how has it been fixed?"

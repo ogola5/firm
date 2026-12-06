@@ -184,16 +184,21 @@ def test_drawing_register_waits_for_digitised_files():
 
 # --- expert knowledge --------------------------------------------------------------------------
 
-def test_knowledge_at_risk_names_retiring_experts():
+def test_known_by_few_comes_from_the_work_records_alone():
     rows = client.get("/api/v1/expertise/at-risk", headers=headers("maintenance-manager")).json()["rows"]
-    assert rows and any(expert["retirement_date"] for row in rows for expert in row["experts"])
-    assert all(row["level"] in ("HIGH", "MEDIUM", "LOW") and row["reasons"] for row in rows)
+    assert rows and all(row["level"] in ("HIGH", "MEDIUM", "LOW") and row["reasons"] and row["experts"] for row in rows)
+    # Who knows it best, by their fixes; no personal dates anywhere.
+    assert all("fixes" in expert and set(expert) == {"user_id", "name", "fixes"} for row in rows for expert in row["experts"])
+    high = [row for row in rows if row["level"] == "HIGH"]
+    assert all(row["people"] <= 2 and row["procedures"] + row["expert_sessions"] == 0 for row in high)
     assert client.get("/api/v1/expertise/at-risk", headers=headers("hr")).status_code == 200
     assert client.get("/api/v1/expertise/at-risk", headers=headers("operations")).status_code == 403
     scoped = client.get("/api/v1/expertise/at-risk", headers=headers("ct-electrical")).json()
     assert all(row["section"] == "Electrical" for row in scoped["rows"])
-    assert client.patch(f"/api/v1/users/{me('st-mechanical')['id']}/retirement", headers=headers("hr"), json={"retirement_date": "2029-01-31"}).status_code == 200
-    assert client.patch(f"/api/v1/users/{me('st-mechanical')['id']}/retirement", headers=headers("ct-mechanical"), json={"retirement_date": None}).status_code == 403
+    # The old leaving-date endpoint is gone.
+    assert client.patch(f"/api/v1/users/{me('st-mechanical')['id']}/retirement", headers=headers("hr"), json={}).status_code in (404, 405)
+    people = client.get("/api/v1/expertise/people", headers=headers("ct-mechanical")).json()
+    assert people and all(set(person) == {"id", "name", "role_label", "section"} for person in people)
 
 
 def test_expert_session_and_answer_earn_credit_after_review():

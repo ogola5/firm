@@ -259,7 +259,7 @@ function HandoffForm({ assignment }: { assignment: DataRow }) {
 /** Chief Technician pairs an experienced colleague with the person doing the job (shadowing; both credited). */
 function AdviserForm({ assignment }: { assignment: DataRow }) {
   const { faultId, done, fail } = useDetail();
-  const people = useQuery({ queryKey: ["expertise", "people"], queryFn: () => api<Array<{ id: string; name: string; role_label: string; section: string; retirement_date: string | null }>>("/api/v1/expertise/people") });
+  const people = useQuery({ queryKey: ["expertise", "people"], queryFn: () => api<Array<{ id: string; name: string; role_label: string; section: string }>>("/api/v1/expertise/people") });
   const [adviser, setAdviser] = useState(String(assignment.adviser_id || ""));
 
   async function save(event: FormEvent) {
@@ -282,7 +282,7 @@ function AdviserForm({ assignment }: { assignment: DataRow }) {
           <option value="">No adviser</option>
           {options.map((person) => (
             <option key={person.id} value={person.id}>
-              {person.name} · {person.role_label}{person.retirement_date ? ` · retires ${new Date(person.retirement_date).toLocaleDateString("en-GB", { month: "short", year: "numeric" })}` : ""}
+              {person.name} · {person.role_label}{person.section ? ` · ${person.section}` : ""}
             </option>
           ))}
         </NativeSelect>

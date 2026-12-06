@@ -45,12 +45,13 @@ Finance should confirm the tax treatment of cash awards. The point value shown i
 - The lists are built into the app as well, so write-ups work offline.
 - With these lists the library can be analysed: causes per equipment type, temporary fixes still in place, and which actions work.
 
-## 3. Retiring expertise, and drawings that no longer match
+## 3. Know-how held by few, and drawings that no longer match
 
-**Knowledge at risk:**
-- HR records retirement dates.
-- For each equipment type in each section, the system shows who actually fixes it (successful interventions), whether a procedure or expert session exists, and how much depends on people retiring within three years.
-- Each type is rated **High**, **Some risk** or **Covered**, with the reasons in words and a suggestion, for example "book an expert session and pair them on the next jobs".
+**Known by few:**
+- Worked out from the work records only. No personal dates or plans are recorded, and nobody is singled out for leaving.
+- For each equipment type in each section, the system shows who has actually fixed it (successful interventions), how many people that is, and whether a procedure or expert session exists.
+- Each type is rated **Share this first** (one or two people, nothing written down), **Worth sharing** or **Well shared**. The reasons are given in words, with a suggestion such as "ask them to share an expert session and pair a colleague with them on the next jobs".
+- Anyone can share what they know, whatever their role or length of service. Their name stays on it.
 
 **Capturing what they know:**
 - **Expert sessions:** a junior writes while the expert talks, about 30 minutes per equipment type, covering how it fails, first checks, what fools people, tricks, parts and safety. The section chief approves it. It then appears in the library for every section, on the fault page and on the printed job card for that type, credited *"Expert knowledge: name, year"*.

@@ -130,7 +130,6 @@ Knowledge and intelligence:
   - `GET` / `POST /api/v1/expertise/questions`
   - `POST /api/v1/expertise/questions/{id}/answers`
   - `POST /api/v1/expertise/answers/{id}/accept` (the asker or the section chief; never your own answer)
-  - `PATCH /api/v1/users/{id}/retirement` (HR or ADMIN)
   - `PATCH /api/v1/faults/{id}/assignments/{aid}/adviser` (Chief Technician of the section)
 - **Watch list:** `GET /api/v1/analytics/watch-list?section=&limit=`: equipment with reasons, guidance and the back-tested accuracy. Technical roles see their own section; org-wide roles and GM see all.
 - **Fault context** now includes:

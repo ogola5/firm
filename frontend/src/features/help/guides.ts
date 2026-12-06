@@ -95,7 +95,7 @@ export const GUIDES: Record<string, Guide> = {
   workforce: {
     welcome: ["Staff, roles and contribution evidence; no fault details.", "Recognition: points for verified knowledge contributions, and awards.", "Counting knowledge in appraisal is proposed, for management to approve."],
     tasks: [
-      { title: "Record a retirement date", steps: ["People → the person → Retirement date: their knowledge is flagged for capture."] },
+      { title: "See where know-how is held by few", steps: ["Expert knowledge → Known by few: equipment only one or two people have fixed.", "Encourage them to share an expert session; their names stay on it and earn recognition."] },
       { title: "Award or redeem points", steps: ["Recognition: record an award, or redeem points for someone."] },
     ],
     tips: [],

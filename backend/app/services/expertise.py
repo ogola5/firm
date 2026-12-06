@@ -1,35 +1,27 @@
-"""Expert knowledge before it retires: where it is at risk, and how it is captured.
+"""Expert knowledge: know-how held by only a few people, and how it is shared.
 
-Knowledge at risk is computed from the work records: for each equipment type in
-each section, who has actually fixed it (successful interventions), whether a
-procedure or expert session exists, and whether the people who fix it most
-retire soon (retirement date set by HR).
+"Known by few" is computed from the work records only: for each equipment type in each section, who has
+actually fixed it (successful interventions), how many people that is, and whether a procedure or an
+expert session has been written. No personal dates or plans are used: know-how is worth sharing whatever
+the reason someone might not be there (leave, a transfer, another shift, a busy day).
 """
 from __future__ import annotations
 
 from collections import defaultdict
-from datetime import date, timedelta
+from datetime import date
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.models import Equipment, ExpertSession, Fault, Intervention, ProcedureUpdate, User, utcnow
+from app.models import Equipment, ExpertSession, Fault, Intervention, ProcedureUpdate, User
 from app.services.catalogue import type_name, type_of
 
-RETIREMENT_HORIZON_YEARS = 3
-
-
-def retiring_soon(db: Session, today: date | None = None) -> dict[str, User]:
-    today = today or utcnow().date()
-    horizon = today + timedelta(days=365 * RETIREMENT_HORIZON_YEARS)
-    return {person.id: person for person in db.scalars(select(User).where(
-        User.active == 1, User.retirement_date.is_not(None), User.retirement_date <= horizon,
-    ))}
+# Fewer than this many fixes in the records is too little to say anything.
+MIN_FIXES = 2
 
 
 def knowledge_at_risk(db: Session, section: str | None = None, today: date | None = None) -> list[dict]:
-    """Equipment types whose know-how sits mostly with people retiring within three years."""
-    retiring = retiring_soon(db, today)
+    """Equipment types whose know-how sits with one or two people, especially where little is written down."""
     fixes: dict[tuple[str, str], dict[str, int]] = defaultdict(lambda: defaultdict(int))
     rows = db.execute(
         select(Intervention.actor_id, Equipment.tag, Equipment.section)
@@ -47,43 +39,42 @@ def knowledge_at_risk(db: Session, section: str | None = None, today: date | Non
     sessions: dict[tuple[str, str], int] = defaultdict(int)
     for item in db.scalars(select(ExpertSession).where(ExpertSession.status == "APPROVED")):
         sessions[(item.section, item.equipment_type)] += 1
+    names = {person.id: person.display_name for person in db.scalars(select(User))}
 
     results = []
     for (equipment_section, code), by_person in fixes.items():
         if section and equipment_section != section:
             continue
         total = sum(by_person.values())
-        leaving = {person_id: count for person_id, count in by_person.items() if person_id in retiring}
-        if not leaving or total == 0:
+        if total < MIN_FIXES:
             continue
-        share = sum(leaving.values()) / total
-        others = [person_id for person_id in by_person if person_id not in retiring]
+        ranked = sorted(by_person.items(), key=lambda pair: -pair[1])
+        best = [(person_id, count) for person_id, count in ranked[:2] if person_id in names]
+        share = sum(count for _, count in ranked[:2]) / total
+        people = len(by_person)
         written = procedures[(equipment_section, code)] + sessions[(equipment_section, code)]
-        if share >= 0.5 and (len(others) <= 1 or written == 0):
+        if people <= 2 and written == 0:
             level = "HIGH"
-        elif share >= 0.25 or written == 0:
+        elif people <= 2 or written == 0 or share >= 0.75:
             level = "MEDIUM"
         else:
             level = "LOW"
-        experts = sorted(leaving.items(), key=lambda pair: -pair[1])
-        names = [f"{retiring[person_id].display_name} (retires {retiring[person_id].retirement_date:%b %Y})" for person_id, _ in experts]
-        reasons = [f"{round(share * 100)}% of successful fixes by people retiring soon: {', '.join(names)}",
-                   f"{len(others)} other person(s) have fixed one",
+        who = ", ".join(names[person_id] for person_id, _ in best)
+        reasons = [f"{round(share * 100)}% of successful fixes by {who}" if people > 1 else f"Only {who} has fixed one",
+                   f"{people} person(s) have fixed one in all",
                    f"{procedures[(equipment_section, code)]} procedure(s) and {sessions[(equipment_section, code)]} expert session(s) written"]
         results.append({
             "section": equipment_section, "equipment_type": code, "equipment_type_name": type_name(code),
-            "level": level, "share_retiring": round(share * 100), "successful_fixes": total,
-            "other_fixers": len(others), "procedures": procedures[(equipment_section, code)],
+            "level": level, "share_top": round(share * 100), "successful_fixes": total,
+            "people": people, "procedures": procedures[(equipment_section, code)],
             "expert_sessions": sessions[(equipment_section, code)],
-            "experts": [{"user_id": person_id, "name": retiring[person_id].display_name,
-                         "retirement_date": retiring[person_id].retirement_date.isoformat(), "fixes": count}
-                        for person_id, count in experts],
+            "experts": [{"user_id": person_id, "name": names[person_id], "fixes": count} for person_id, count in best],
             "reasons": reasons,
-            "suggestion": "Book an expert session and pair them on the next jobs of this type." if level != "LOW"
-            else "Covered: keep the procedures up to date.",
+            "suggestion": (f"Ask {who} to share what they know in an expert session, and pair a colleague with them "
+                           "on the next jobs of this type." if level != "LOW" else "Well shared: keep the procedures up to date."),
         })
     order = {"HIGH": 0, "MEDIUM": 1, "LOW": 2}
-    return sorted(results, key=lambda row: (order[row["level"]], -row["share_retiring"], row["equipment_type"]))
+    return sorted(results, key=lambda row: (order[row["level"]], -row["share_top"], row["equipment_type"]))
 
 
 def equipment_types(db: Session, section: str | None = None) -> list[dict]:
