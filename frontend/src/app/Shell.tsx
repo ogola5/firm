@@ -1,7 +1,7 @@
 import {
-  Activity, AlertTriangle, ArrowUpCircle, ChevronDown, HelpCircle, Library as LibraryIcon, BookOpen, GraduationCap, Ruler, Trophy, ClipboardList, FileText, LineChart, CloudOff, Gauge, LogOut, Menu, Plus, Radio, RefreshCw, Search, ShieldCheck, SlidersHorizontal, UserCircle, Users, Wrench, X,
+  Activity, AlertTriangle, ArrowUpCircle, ChevronDown, HelpCircle, Library as LibraryIcon, BookOpen, GraduationCap, Ruler, Trophy, ClipboardList, FileText, LineChart, CloudOff, Gauge, LogOut, Menu, Package, Plus, Radio, RefreshCw, Search, ShieldCheck, SlidersHorizontal, UserCircle, Users, Wrench, X,
 } from "lucide-react";
-import { Suspense, lazy, useEffect, useState, type ReactNode } from "react";
+import { Fragment, Suspense, lazy, useEffect, useState, type ReactNode } from "react";
 import { NavLink, Route, Routes, useLocation } from "react-router-dom";
 import { can, type User } from "../auth";
 import { Badge } from "../components/ui/badge";
@@ -15,6 +15,7 @@ import { GlobalSearch } from "./GlobalSearch";
 import { Assistant } from "../features/assistant/Assistant";
 import { ThemeSwitch } from "../components/ThemeSwitch";
 import { TourBar } from "../features/tour/Tour";
+import { PageHelpButton } from "../features/help/Help";
 import { stopViewAs, useSystemConfig, viewingAs, VIEW_AS_RETURN } from "../lib/systemConfig";
 
 // Route-level code splitting: each area loads only when first opened.
@@ -44,6 +45,7 @@ const Notifications = lazy(() => import("../features/notifications/Notifications
 const ProcedureVersions = lazy(() => import("../features/procedures/ProcedureVersions").then((m) => ({ default: m.ProcedureVersions })));
 const Escalations = lazy(() => import("../features/escalation/Escalation").then((m) => ({ default: m.Escalations })));
 const QuickGuide = lazy(() => import("../features/help/QuickGuide").then((m) => ({ default: m.QuickGuide })));
+const Supplies = lazy(() => import("../features/supplies/Supplies").then((m) => ({ default: m.Supplies })));
 const AdminConsole = lazy(() => import("../features/admin/AdminConsole").then((m) => ({ default: m.AdminConsole })));
 
 /** The developer's banner (planned maintenance, demo in progress) and the "view as" bar. */
@@ -75,6 +77,7 @@ const AREAS: Record<string, { path: string; icon: ReactNode }> = {
   watch: { path: "/watch", icon: <Activity /> },
   expertise: { path: "/expertise", icon: <GraduationCap /> },
   drawings: { path: "/drawings", icon: <Ruler /> },
+  supplies: { path: "/supplies", icon: <Package /> },
   recognition: { path: "/recognition", icon: <Trophy /> },
   faults: { path: "/faults", icon: <AlertTriangle /> },
   equipment: { path: "/equipment", icon: <Search /> },
@@ -86,7 +89,7 @@ const AREAS: Record<string, { path: string; icon: ReactNode }> = {
   sync: { path: "/sync", icon: <CloudOff /> },
   account: { path: "/account", icon: <UserCircle /> },
 };
-const HOME_ICONS: Record<string, ReactNode> = { my_jobs: <ClipboardList />, my_reports: <ClipboardList /> };
+const HOME_ICONS: Record<string, ReactNode> = { my_jobs: <ClipboardList />, my_reports: <ClipboardList />, supplies: <Package /> };
 
 function NavItem({ to, icon, children, hint, label }: { to: string; icon: ReactNode; children: ReactNode; hint?: string; label: string }) {
   // The link's name is the item itself; the hint below it is a description, not part of the name.
@@ -143,16 +146,17 @@ const BOTTOM_TABS: Record<string, string[]> = {
   executive: ["home", "analytics", "reports"],
   workforce: ["home", "recognition", "people"],
   administration: ["home", "admin", "people"],
+  supplies: ["home", "equipment", "faults"],
 };
 const SHORT_LABELS: Record<string, string> = {
   report: "Report", faults: "History", watch: "Watch", analytics: "Analytics", reports: "Reports", approvals: "Reviews",
   people: "People", recognition: "Points", expertise: "Experts", knowledge: "Procedures", equipment: "Equipment",
-  drawings: "Drawings", sync: "Sync", account: "Account", escalations: "Escalated", library: "Library", admin: "Console",
+  drawings: "Drawings", supplies: "Parts", sync: "Sync", account: "Account", escalations: "Escalated", library: "Library", admin: "Console",
 };
 const HOME_SHORT: Record<string, string> = {
   my_jobs: "My jobs", my_reports: "My reports", section_oversight: "Section", section_engineering: "Section",
   maintenance_overview: "Overview", om_overview: "Overview", supervision: "Overview", executive: "Summary",
-  workforce: "Workforce", administration: "Admin",
+  workforce: "Workforce", administration: "Admin", supplies: "Parts",
 };
 
 function BottomTab({ to, icon, label }: { to: string; icon: ReactNode; label: string }) {
@@ -238,7 +242,14 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
           <button className="grid size-11 place-items-center rounded-md md:hidden" onClick={() => setMenuOpen(false)} aria-label="Close menu"><X className="size-6" /></button>
         </div>
         <nav className="grid gap-1 p-2.5 [&_a]:min-h-12 md:[&_a]:min-h-10" aria-label="Main">
-          {access.menu.filter((item) => AREAS[item.key] && !item.more).map(navItem)}
+          {access.menu.filter((item) => AREAS[item.key] && !item.more).map((item, index, shown) => (
+            <Fragment key={item.key}>
+              {item.group && item.group !== shown[index - 1]?.group && (
+                <p className={cn("m-0 px-3 text-2xs font-extrabold uppercase tracking-[0.12em] text-sidebar-foreground/50", index > 0 && "mt-2")}>{item.group}</p>
+              )}
+              {navItem(item)}
+            </Fragment>
+          ))}
           <MoreMenu items={access.menu.filter((item) => AREAS[item.key] && item.more).map((item) => AREAS[item.key].path)}>
             {access.menu.filter((item) => AREAS[item.key] && item.more).map(navItem)}
           </MoreMenu>
@@ -281,12 +292,14 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
           <div className="flex shrink-0 items-center gap-2">
           <GlobalSearch user={user} areas={areas} />
           <Assistant user={user} />
+          <PageHelpButton user={user} />
           <NotificationBell />
-          <Button variant="outline" className="min-h-11 shrink-0 px-3 md:px-4" onClick={() => void getSyncEngine().syncNow("manual")} disabled={sync.phase === "syncing"}
-            aria-label={sync.phase === "syncing" ? "Syncing" : "Sync now"}>
+          {/* Quiet when there is nothing to send; it speaks up only when work is waiting on this device. */}
+          <Button variant={pending ? "default" : "ghost"} className="min-h-11 shrink-0 px-3 presenting-hide" onClick={() => void getSyncEngine().syncNow("manual")} disabled={sync.phase === "syncing"}
+            aria-label={sync.phase === "syncing" ? "Syncing" : "Sync now"} title="Send work saved on this device">
             <RefreshCw className={cn(sync.phase === "syncing" && "animate-spin")} />
-            <span className="hidden md:inline">{sync.phase === "syncing" ? "Syncing…" : "Sync now"}</span>
-            <span className="grid min-w-5 place-items-center rounded-full bg-secondary px-1.5 text-2xs" aria-label="Changes waiting">{pending}</span>
+            {(pending > 0 || sync.phase === "syncing") && <span className="hidden md:inline">{sync.phase === "syncing" ? "Syncing…" : "Sync now"}</span>}
+            <span className={cn("grid min-w-5 place-items-center rounded-full px-1.5 text-2xs", pending ? "bg-white/25" : "sr-only")} aria-label="Changes waiting">{pending}</span>
           </Button>
           </div>
         </header>
@@ -305,6 +318,7 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
             {areas.has("watch") && <Route path="/watch" element={<WatchList user={user} />} />}
             {areas.has("expertise") && <Route path="/expertise" element={<Expertise user={user} />} />}
             {areas.has("drawings") && <Route path="/drawings" element={<Drawings user={user} />} />}
+            {can(user, "supplies.view") && <Route path="/supplies" element={<Supplies user={user} />} />}
             {areas.has("recognition") && <Route path="/recognition" element={<Recognition user={user} />} />}
             {areas.has("equipment") && <Route path="/equipment" element={<Equipment user={user} />} />}
             {areas.has("equipment") && <Route path="/equipment/:id" element={<EquipmentPage user={user} />} />}

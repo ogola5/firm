@@ -42,7 +42,7 @@ TYPE_NAMES: dict[str, str] = {
     "MOV": "Motor-operated valves", "CV": "Check valves", "STR": "Strainers", "PUMP": "Pumps", "VFD": "Variable speed drives",
     "LT": "Level transmitters", "PT": "Pressure transmitters", "TT": "Temperature transmitters", "FT": "Flow meters",
     "FC": "Flow computers", "PLC": "PLCs", "RTU": "RTUs", "RAD": "Telemetry radios", "HMI": "SCADA workstations",
-    "TX": "Transformers", "AC": "Air compressors",
+    "TX": "Transformers", "AC": "Air compressors", "VMS": "Vibration monitors", "LOP": "Lube oil pump panels",
 }
 TYPE_ALIASES = {"P": "PUMP"}
 

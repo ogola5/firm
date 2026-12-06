@@ -212,3 +212,7 @@ Fault list, detail, context and My jobs include:
 Knowledge library by equipment type: see [KNOWLEDGE_LIBRARY.md](KNOWLEDGE_LIBRARY.md#api) for the library, owner, withdrawal, write-up match and impact endpoints.
 
 Notifications and procedure versions: see CHANGELOG.md (2026-11-30) for GET /api/v1/notifications, POST /api/v1/notifications/{id}/read, POST /api/v1/notifications/read-all and GET /api/v1/procedure-updates/{id}/versions. Revisions and improvements (builds_on_id) require change_reason (5+ characters).
+
+## Parts and suppliers (procurement)
+
+See PROCUREMENT.md for the endpoints under /api/v1/procurement: replacements step by step, the register of makers, suppliers and contractors, where each piece of equipment came from, and the scorecards.

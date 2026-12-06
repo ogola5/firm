@@ -37,6 +37,7 @@ from app.routers import (
     knowledge,
     people,
     procedures,
+    procurement,
     recognition,
     library,
     expertise,
@@ -140,6 +141,6 @@ def health() -> dict:
 
 for module in (
     auth, admin, assistant, accounts, people, team, reports, recognition, library, knowledge_library, notifications, expertise, equipment, faults, investigation, jobs, procedures,
-    assignments, attachments, knowledge, intelligence, analytics, insights, integrations, sync,
+    assignments, attachments, knowledge, intelligence, analytics, insights, integrations, sync, procurement,
 ):
     app.include_router(module.router)

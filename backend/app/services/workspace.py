@@ -29,6 +29,7 @@ LEVELS = {
     "managing_director": "MD",
     "supervisor": "SUP",
     "system_administrator": "ADMIN",
+    "procurement_officer": "PROC",
 }
 
 # Groups used by the analytics and intelligence endpoints too (routers/insights.py).
@@ -57,7 +58,16 @@ HOMES = {
     "managing_director": ("executive", "Executive summary", "Headline figures and trends only."),
     "supervisor": ("supervision", "Supervision", "Procedures waiting for publication and the overall picture."),
     "system_administrator": ("administration", "Administration", "Accounts and access, reference data, rules, system health and the audit trail."),
+    "procurement_officer": ("supplies", "Parts and suppliers", "Replacements to order and deliver, and how suppliers, makers and contractors are doing."),
 }
+
+# Procurement (services/procurement.py). Who sees it, who asks for a part, who approves, who orders.
+SUPPLIES_VIEW = SECTION_TECHNICAL + ("maintenance_manager", "general_manager_om", "supervisor", "system_administrator",
+                                     "procurement_officer")
+SUPPLIES_REQUEST = SECTION_TECHNICAL
+SUPPLIES_APPROVE = ("technician_ct", "senior_engineer", "chief_engineer", "maintenance_manager")
+SUPPLIES_ORDER = ("procurement_officer", "maintenance_manager")
+SUPPLIES_REGISTER = ("procurement_officer", "maintenance_manager", "system_administrator")
 
 
 def capabilities(key: str, permissions: list[str]) -> list[str]:
@@ -124,6 +134,19 @@ def capabilities(key: str, permissions: list[str]) -> list[str]:
         can.add("escalate.to_ce")
     if key in ("senior_engineer", "chief_engineer"):
         can.add("escalation.guide")
+    # Parts, suppliers, makers and contractors.
+    if key in SUPPLIES_VIEW:
+        can.add("supplies.view")
+    if key in SUPPLIES_REQUEST:
+        can.update({"supplies.request", "supplies.fit"})
+    if key in SUPPLIES_APPROVE:
+        can.add("supplies.approve")
+    if key in SUPPLIES_ORDER:
+        can.update({"supplies.order", "supplies.warranty"})
+    if key in SUPPLIES_REGISTER or key == "technician_ct":
+        can.add("supplies.origin")  # who made, supplied and fitted a piece of equipment
+    if key in SUPPLIES_REGISTER:
+        can.add("supplies.register")
     return sorted(can)
 
 
@@ -156,6 +179,8 @@ def menu(key: str, can: set[str]) -> list[dict]:
         items.append(("expertise", "Expert knowledge"))
     if "drawings.queue" in can:
         items.append(("drawings", "Drawing differences"))
+    if "supplies.view" in can and key != "procurement_officer":
+        items.append(("supplies", "Parts & suppliers"))
     if "procedures.review" in can:
         items.append(("approvals", "Procedure review"))
     if "admin.console" in can:
@@ -169,8 +194,9 @@ def menu(key: str, can: set[str]) -> list[dict]:
     items.append(("recognition", "Recognition" if "points.view_all" in can else "My points & awards"))
     items.append(("account", "My account"))
     # Daily items stay in view; the rest fold under "More" so the menu stays short.
-    return [{"key": item_key, "label": label, "hint": MENU_HINTS.get(item_key, ""),
-             "more": item_key in MORE_ITEMS} for item_key, label in items]
+    return [{"key": item_key, "label": label, "hint": MENU_HINTS.get(item_key, ""), "group": MENU_GROUPS.get(item_key, "You"),
+             "more": item_key in MORE_ITEMS and not (item_key == "supplies" and key in SUPPLIES_ORDER + ("general_manager_om",))}
+            for item_key, label in items]
 
 
 # One line under each menu item: what it is for, in plain words.
@@ -187,6 +213,7 @@ MENU_HINTS = {
     "watch": "Equipment that may fail soon, and why",
     "expertise": "Know-how from experienced staff",
     "drawings": "Where the site differs from the drawings",
+    "supplies": "Replacements, suppliers and makers",
     "approvals": "Procedures waiting for your review",
     "admin": "Health, rules, equipment, audit",
     "people": "Accounts and access requests",
@@ -194,7 +221,15 @@ MENU_HINTS = {
     "recognition": "Points and awards for knowledge shared",
     "account": "Your details, password and display",
 }
-MORE_ITEMS = {"knowledge", "watch", "expertise", "drawings", "sync", "recognition"}
+# Headings in the side menu, so it reads as a few sections rather than one long list.
+MENU_GROUPS = {
+    "report": "Work", "home": "Work", "escalations": "Work", "approvals": "Work", "faults": "Work", "equipment": "Work",
+    "supplies": "Work", "analytics": "Overview", "reports": "Overview",
+    "library": "Know-how", "knowledge": "Know-how", "watch": "Know-how", "expertise": "Know-how", "drawings": "Know-how",
+    "admin": "Running the system", "people": "Running the system",
+    "sync": "You", "recognition": "You", "account": "You",
+}
+MORE_ITEMS = {"knowledge", "watch", "expertise", "drawings", "sync", "recognition", "supplies"}
 
 
 def access_version(user: User) -> str:

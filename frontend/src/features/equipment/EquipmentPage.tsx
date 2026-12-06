@@ -11,6 +11,7 @@ import { Skeleton } from "../../components/ui/skeleton";
 import { spokenTime } from "../../lib/format";
 import { errorMessage } from "../../lib/query";
 import { api } from "../../offline/api";
+import { OriginCard } from "../supplies/Panels";
 
 type Summary = {
   id: string; tag: string; name: string; station: string; region: string; location: string; section: string; criticality: string;
@@ -76,6 +77,7 @@ export function EquipmentPage({ user }: { user: User }) {
                 <Activity /><span><strong>{data.watch.level === "HIGH" ? "Check soon" : "Keep an eye on it"}:</strong> {data.watch.reasons.join("; ")}</span>
               </Alert>
             )}
+            <OriginCard user={user} equipmentId={data.id} />
             {data.usual_causes.length > 0 && (
               <Card>
                 <CardHeader className="pb-2"><CardTitle className="flex items-center gap-2 text-base"><AlertTriangle className="size-4 text-warning" />Usual causes here</CardTitle></CardHeader>

@@ -19,6 +19,7 @@ import { ProcedureForm, ReuseRecords } from "./detail/Procedures";
 import { SimilarFaults } from "./SimilarFaults";
 import { EquipmentKnowledge } from "../library/EquipmentKnowledge";
 import { EscalationCard, type EscalationFields } from "../escalation/Escalation";
+import { PartsPanel } from "../supplies/Panels";
 
 /** Three views of one breakdown, so nobody scrolls through everything to find their part. */
 const TABS = [
@@ -121,6 +122,7 @@ export function FaultDetail({ user, faultId, onRefresh }: { user: User; faultId:
               </div>
             )}
             <div id="fault-assignment"><AssignmentPanel /></div>
+            {!value.offline && <PartsPanel user={user} faultId={faultId} />}
             <div id="fault-confirm"><EvidencePanel /></div>
             <ReuseRecords />
             <div id="fault-investigation"><InvestigationForms /></div>

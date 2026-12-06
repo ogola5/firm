@@ -350,6 +350,70 @@ class Equipment(Base):
     region: Mapped[str] = mapped_column(String, default="")
     # The system it works in with other equipment (related equipment), if known.
     system_id: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    # Where it came from (procurement): who made it, who supplied it, who installed it, and when.
+    manufacturer_id: Mapped[Optional[str]] = mapped_column(String, nullable=True, index=True)
+    supplier_id: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    installer_id: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    installed_on: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+    warranty_until: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+
+
+class Company(Base):
+    """A maker, a supplier (vendor) or a contractor. One company can be more than one of these."""
+    __tablename__ = "companies"
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    name: Mapped[str] = mapped_column(String, unique=True)
+    # Comma-separated: MANUFACTURER, VENDOR, CONTRACTOR.
+    kinds: Mapped[str] = mapped_column(String, default="")
+    country: Mapped[str] = mapped_column(String, default="")
+    notes: Mapped[str] = mapped_column(Text, default="")
+    active: Mapped[int] = mapped_column(Integer, default=1)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Replacement(Base):
+    """A part or a whole unit that has to be replaced, from the request to installation.
+
+    Each step keeps its own time so the wait from fault to replacement can be split into where it went.
+    """
+    __tablename__ = "replacements"
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    reference: Mapped[str] = mapped_column(String, unique=True)
+    fault_id: Mapped[Optional[str]] = mapped_column(ForeignKey("faults.id"), nullable=True, index=True)
+    equipment_id: Mapped[str] = mapped_column(ForeignKey("equipment.id"), index=True)
+    item: Mapped[str] = mapped_column(String)
+    part_number: Mapped[str] = mapped_column(String, default="")
+    quantity: Mapped[int] = mapped_column(Integer, default=1)
+    whole_unit: Mapped[int] = mapped_column(Integer, default=0)
+    reason: Mapped[str] = mapped_column(Text, default="")
+    # REQUESTED -> APPROVED -> ORDERED -> DELIVERED -> INSTALLED, or CANCELLED.
+    status: Mapped[str] = mapped_column(String, default="REQUESTED", index=True)
+    requested_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    approved_by_id: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    approved_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    ordered_by_id: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    ordered_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    order_reference: Mapped[str] = mapped_column(String, default="")
+    vendor_id: Mapped[Optional[str]] = mapped_column(String, nullable=True, index=True)
+    manufacturer_id: Mapped[Optional[str]] = mapped_column(String, nullable=True, index=True)
+    promised_on: Mapped[Optional[date]] = mapped_column(Date, nullable=True)
+    cost: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    warranty_months: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    delivered_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    # GOOD, DAMAGED, WRONG_ITEM or DEAD_ON_ARRIVAL (the last delivery).
+    delivery_condition: Mapped[str] = mapped_column(String, default="")
+    # Deliveries sent back to the supplier (damaged, wrong or not working).
+    returns: Mapped[int] = mapped_column(Integer, default=0)
+    installed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    installed_by_id: Mapped[Optional[str]] = mapped_column(String, nullable=True)
+    contractor_id: Mapped[Optional[str]] = mapped_column(String, nullable=True, index=True)
+    # "", CLAIMED, HONOURED or REFUSED.
+    warranty_claim: Mapped[str] = mapped_column(String, default="")
+    cancelled_reason: Mapped[str] = mapped_column(Text, default="")
+    # Every step as it happened: [{"at", "by", "what"}] (JSON text).
+    history: Mapped[str] = mapped_column(Text, default="[]")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class Fault(Base):

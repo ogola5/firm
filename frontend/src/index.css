@@ -105,6 +105,10 @@
   :where(:focus-visible) { @apply outline-none ring-2 ring-ring ring-offset-1; }
 }
 
+/* Presenting to a panel (guided demo): larger text for the back of the room, and the device-only controls hidden. */
+html[data-presenting] { font-size: 112.5%; }
+html[data-presenting] .presenting-hide { display: none !important; }
+
 /* Toasts slide up gently; nothing moves for people who ask for reduced motion. */
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .toast-in { animation: toast-in 160ms ease-out; }

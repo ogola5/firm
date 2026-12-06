@@ -14,6 +14,7 @@ import { NeedsYouNow } from "./NeedsYouNow";
 import { Welcome } from "../help/Help";
 
 // Charts are only needed by management roles; technicians never download them.
+const Supplies = lazy(() => import("../supplies/Supplies").then((m) => ({ default: m.Supplies })));
 const ManagementOverview = lazy(() => import("./ManagementOverview").then((m) => ({ default: m.ManagementOverview })));
 
 /** The home page chosen by the account's access profile, with a first-visit welcome above it. */
@@ -41,6 +42,12 @@ function Home({ user }: { user: User }) {
       return <MyJobs user={user} before={<><NeedsYouNow /><SectionPicture user={user} /></>} after={<><KnowledgeImpactPanel user={user} /><WatchPanel user={user} /></>} />;
     case "administration":
       return <AdminHome user={user} />;
+    case "supplies":
+      return (
+        <Suspense fallback={<div className="p-8 text-sm text-muted-foreground" role="status">Loading…</div>}>
+          <Supplies user={user} />
+        </Suspense>
+      );
     case "workforce":
       return (
         <Page>

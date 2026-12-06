@@ -255,6 +255,7 @@ def _seed_database():
         ("gm-om", "general_manager_om", ""),
         ("ceo", "managing_director", ""),
         ("maintenance-manager", "maintenance_manager", ""),
+        ("procurement", "procurement_officer", ""),
     ]
     for section in SECTIONS:
         section_slug = section.lower().replace(" ", "-")
@@ -518,6 +519,8 @@ def _seed_database():
     from app.demo_content import fill_demo_answers, refresh_generic_demo
     refresh_generic_demo(db)
     fill_demo_answers(db)  # the follow-up answers reporters would have given (queryable JSONB)  # type-appropriate wording instead of the same four generic causes everywhere
+    from app.seed_procurement import seed_procurement
+    seed_procurement(db)  # makers, suppliers, a contractor; where equipment came from; replacements at each step
     db.close()
 
 

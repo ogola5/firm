@@ -1,5 +1,20 @@
 # Changelog
 
+## 2026-12-10 — Parts and suppliers; easier to find your way
+
+- **Parts and suppliers** (see `PROCUREMENT.md`):
+  - A replacement goes from the fault page to fitted: asked for, approved, ordered, delivered (sent back if damaged, wrong or not working), fitted. Each step keeps its time and who did it, and the next person is told.
+  - **Time to replace:** the median days from fault to the new part fitted, split by step, and the step that takes the most days.
+  - **Makers** compared fairly: same type only, per year of service, only failures from the equipment itself, and called better or worse only when the difference is unlikely to be chance.
+  - **Suppliers and contractors:** delivery time, on time against their promise, problem deliveries, parts that failed soon after fitting, warranty claims; contractors' work that came back within 30 days.
+  - **Where it came from** on every equipment page: maker, supplier, who fitted it, in service since, warranty.
+  - New role **Procurement Officer** (PROC). Migration 0017. Illustrative companies only.
+- **Finding your way:**
+  - **Help** in the top bar on every page: what the page is for and how to use it in three steps, closed with Escape.
+  - The side menu is grouped under headings (Work, Overview, Know-how, Running the system, You).
+  - The sync button stays quiet unless work is waiting on this device.
+- **Presenting:** the guided demo moves with a presentation clicker or the arrow keys, shows progress, has "Large text" for the room, and has a chapter on parts and suppliers.
+
 ## 2026-12-09 — Know-how is shared, not tied to anyone leaving
 
 - **Known by few** replaces "Knowledge at risk". It lists equipment that only one or two people have fixed, and how much is written down, from the work records alone. The ratings are "Share this first", "Worth sharing" and "Well shared". The suggestion is to ask those colleagues to share an expert session and pair someone with them.

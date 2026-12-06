@@ -157,10 +157,17 @@ test("the guided demo switches person and screen, chapter by chapter", async ({ 
   await page.getByRole("listitem").filter({ hasText: "The fix becomes knowledge" }).getByRole("button", { name: "Show" }).click();
   await expect(page).toHaveURL(/\/library\/PUMP/);
   const bar = page.getByRole("complementary", { name: "Guided demo" });
-  await expect(bar.getByText(/Demo 7\/11: The fix becomes knowledge/)).toBeVisible();
+  await expect(bar.getByText(/Demo 7\/12: The fix becomes knowledge/)).toBeVisible();
   await bar.getByRole("button", { name: "Next" }).click();
   await expect(page).toHaveURL(/\/library\/systems\/SYS-L4-PUMP-A/);
   await expect(page.getByRole("heading", { name: "Line 4 pump A unit" })).toBeVisible();
+  // A presentation clicker sends Page Up / Page Down; "Large text" is for the back of the room.
+  await page.keyboard.press("PageUp");
+  await expect(page).toHaveURL(/\/library\/PUMP/);
+  const again = page.getByRole("complementary", { name: "Guided demo" });
+  await again.getByRole("button", { name: "Large text" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-presenting", "");
   await page.getByRole("complementary", { name: "Guided demo" }).getByRole("button", { name: "End the demo" }).click();
+  await expect(page.locator("html")).not.toHaveAttribute("data-presenting", /.*/);
   await expect(page.getByRole("complementary", { name: "Guided demo" })).toHaveCount(0);
 });

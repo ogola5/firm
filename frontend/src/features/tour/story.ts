@@ -44,6 +44,11 @@ export const STORY: Chapter[] = [
     notice: ["Routine work stays with the Chief Technician.", "Senior Engineer by region; Chief Engineer only if it persists."],
   },
   {
+    title: "A part is needed: from fault to fitted", who: "Procurement Officer", username: "procurement", path: "/supplies",
+    notice: ["Every step keeps its time: asked, approved, ordered, delivered, fitted. Late deliveries show in red.",
+      "Time to replace shows which step takes the most days. Makers and suppliers are compared fairly, like with like."],
+  },
+  {
     title: "Management sees the trends", who: "Maintenance Manager", username: "maintenance-manager", path: "/analytics",
     notice: ["Response and repair times, repeats, and what is likely to fail next.", "Every figure says how many faults are behind it."],
   },

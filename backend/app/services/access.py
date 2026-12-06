@@ -63,6 +63,7 @@ ROLE_DEFINITIONS = {
     "managing_director": {"label": "Managing Director / CEO", "scope": "enterprise-level summary KPIs only; no individual fault or employee records", "permissions": ["analytics.executive"]},
     "supervisor": {"label": "Supervisor", "scope": "all maintenance records and knowledge review", "permissions": ["faults.read", "faults.triage", "faults.update", "equipment.read", "knowledge.read", "knowledge.approve", "analytics.detail"]},
     "system_administrator": {"label": "System Administrator", "scope": "system configuration and demo data; operational approvals remain separate", "permissions": ["people.read", "people.manage", "faults.read", "faults.report", "faults.triage", "faults.update", "equipment.read", "knowledge.read", "analytics.detail"]},
+    "procurement_officer": {"label": "Procurement Officer", "scope": "replacements, orders and deliveries; suppliers, makers and contractors", "permissions": ["faults.read", "equipment.read"]},
 }
 
 
