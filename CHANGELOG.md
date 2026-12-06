@@ -9,7 +9,7 @@
   - **Suppliers and contractors:** delivery time, on time against their promise, problem deliveries, parts that failed soon after fitting, warranty claims; contractors' work that came back within 30 days.
   - **Where it came from** on every equipment page: maker, supplier, who fitted it, in service since, warranty.
   - New role **Procurement Officer** (PROC). Migration 0017. Illustrative companies only.
-  - The small sample now includes five earlier faults fixed by replacing a part, so "Time to replace" and the supplier cards have figures, and one part waiting for the Electrical Chief Technician. Suppliers with nothing ordered yet are named in one line instead of empty cards; counts read "1 order", "2 deliveries".
+  - The small sample now includes five earlier faults fixed by replacing a part, so "Time to replace" and the supplier cards have figures, and one part waiting for the Electrical Chief Technician. Suppliers with nothing ordered yet are named in one line instead of empty cards; counts read "1 order", "2 deliveries". On a phone the views sit on one row you swipe; an order past the supplier's promised date says so on its badge.
 - **Finding your way:**
   - **Help** in the top bar on every page: what the page is for and how to use it in three steps, closed with Escape.
   - The side menu is grouped under headings (Work, Overview, Know-how, Running the system, You).

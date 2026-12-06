@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { can, type User } from "../../auth";
 import { RankedBars } from "../../components/charts/RankedBars";
@@ -30,6 +30,10 @@ export function Supplies({ user }: { user: User }) {
   const focus = params.get("item") ?? "";
   const tab = (params.get("view") as Tab) || "waiting";
   const setTab = (next: Tab) => { const copy = new URLSearchParams(params); copy.set("view", next); copy.delete("item"); setParams(copy, { replace: true }); };
+  const tabsRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    tabsRef.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [tab]);
   const overview = useQuery({ queryKey: ["procurement", "overview"], queryFn: () => api<Overview>("/api/v1/procurement/overview") });
   const data = overview.data;
   const waiting = data?.open.length ?? 0;
@@ -44,7 +48,11 @@ export function Supplies({ user }: { user: User }) {
     <Page>
       <PageHeader eyebrow={`${user.access.level} · ${user.access.scope}`} title={user.access.home === "supplies" ? user.access.home_title : "Parts & suppliers"}
         description="From a fault to the new part fitted: who asked, who approved, who supplied it, and how long each step took. The records then show which makers, suppliers and contractors serve KPC well." />
-      <ChoiceButtons label="Which view" options={options} value={tab} onChange={setTab} className="mb-4" />
+      {/* One row on a phone, swiped sideways; the chosen view is scrolled into sight. */}
+      <div ref={tabsRef}>
+        <ChoiceButtons label="Which view" options={options} value={tab} onChange={setTab}
+          className="mb-4 flex-nowrap overflow-x-auto pb-1 sm:flex-wrap sm:overflow-visible [&>button]:shrink-0" />
+      </div>
       {overview.isError && <Alert variant="destructive" className="mb-4">{errorMessage(overview.error, "Not available.")}</Alert>}
       {tab === "waiting" && <Waiting data={data} loading={overview.isLoading} focus={focus} />}
       {tab === "time" && data && <TimeToReplace data={data} />}
@@ -242,7 +250,7 @@ function Suppliers() {
       </div>
       {!vendors.length && !contractors.length && !query.data.no_orders_yet?.length && <EmptyState>No suppliers or contractors in the register yet.</EmptyState>}
       {(query.data.no_orders_yet?.length ?? 0) > 0 && (
-        <p className="m-0 text-sm text-muted-foreground"><strong className="text-foreground">Nothing ordered or fitted yet:</strong> {query.data.no_orders_yet!.join(", ")}. They appear here with their first order.</p>
+        <p className="m-0 text-sm text-muted-foreground"><strong className="text-foreground">No orders recorded here yet:</strong> {query.data.no_orders_yet!.join(", ")}. They appear here with their first order or job recorded in this system.</p>
       )}
       <p className="m-0 text-xs text-muted-foreground">{rule} {note}</p>
     </div>

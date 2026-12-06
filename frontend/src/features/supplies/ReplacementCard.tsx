@@ -145,9 +145,11 @@ export function ReplacementCard({ item, can, onDone, showEquipment = true, open 
           </span>
         </div>
         {item.stage && item.days_in_stage != null && (
-          <Badge variant={item.slow ? "destructive" : "default"} className="normal-case">
+          <Badge variant={item.slow || item.overdue_promise ? "destructive" : "default"} className="normal-case">
             <Clock className="mr-1 size-3" aria-hidden />{item.stage_label}: {days(item.days_in_stage)}
-            {item.usual_days != null ? ` (usually ${days(item.usual_days)})` : ""}
+            {item.overdue_promise && item.promised_on
+              ? ` · past the promised date (${shortDate(item.promised_on)})`
+              : item.usual_days != null ? ` (usually ${days(item.usual_days)})` : ""}
           </Badge>
         )}
         {item.status === "INSTALLED" && <Badge variant="success" className="normal-case">Fitted{item.total_days != null ? ` · ${days(item.total_days)} from fault` : ""}</Badge>}

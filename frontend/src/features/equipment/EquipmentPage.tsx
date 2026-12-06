@@ -36,7 +36,7 @@ export function EquipmentPage({ user }: { user: User }) {
     <Page>
       <Link to="/equipment" className="text-sm font-bold">‹ Equipment</Link>
       <PageHeader className="mt-2" eyebrow={data ? `${data.type_name} · ${data.section}` : "Equipment"} title={data ? `${data.tag} · ${data.name}` : "Loading…"}
-        description={data ? `${data.location}, ${data.station}${data.region ? ` (${data.region})` : ""} · ${data.fault_count} fault(s) on record` : undefined}
+        description={data ? `${data.location}, ${data.station}${data.region ? ` (${data.region})` : ""} · ${data.fault_count === 1 ? "1 fault" : `${data.fault_count} faults`} on record` : undefined}
         actions={data && can(user, "faults.report") ? (
           <Button asChild><Link to={`/report?equipment=${encodeURIComponent(data.tag)}`}><Plus />Report a fault on this</Link></Button>
         ) : undefined} />
