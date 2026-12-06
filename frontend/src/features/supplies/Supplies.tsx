@@ -15,7 +15,7 @@ import { Skeleton } from "../../components/ui/skeleton";
 import { errorMessage } from "../../lib/query";
 import { toast } from "../../lib/toast";
 import { api } from "../../offline/api";
-import { days, type MakerRow, type Overview, type Scorecards } from "./api";
+import { days, plural, type MakerRow, type Overview, type Scorecards } from "./api";
 import { ReplacementCard, useRegister } from "./ReplacementCard";
 
 type Tab = "waiting" | "time" | "makers" | "suppliers" | "register";
@@ -107,7 +107,7 @@ function TimeToReplace({ data }: { data: Overview }) {
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_1.3fr]">
       <div className="grid content-start gap-3">
-        <Stat label="From fault to the new part fitted (median)" value={days(timeline.median_total_days)} hint={`${timeline.count} replacement(s) in the last 12 months`} />
+        <Stat label="From fault to the new part fitted (median)" value={days(timeline.median_total_days)} hint={`${plural(timeline.count, "replacement")} in the last 12 months`} />
         {timeline.slowest && (
           <Alert variant="warning">
             <AlertTriangle />
@@ -159,7 +159,7 @@ function Makers() {
                     <Badge variant={VERDICT[row.verdict]} className="normal-case">{row.verdict_words}</Badge>
                   </div>
                   <span className="text-muted-foreground">
-                    {row.units} unit(s), {row.unit_years} years of service · <strong className="text-foreground">{row.failures}</strong> failure(s) from the equipment itself
+                    {plural(row.units, "unit")}, {row.unit_years} years of service · <strong className="text-foreground">{row.failures}</strong> {row.failures === 1 ? "failure" : "failures"} from the equipment itself
                     {row.failures ? ` · about one every ${row.mtbf_years} unit-years` : ""}
                     {row.others_per_unit_year != null && (row.failures > 0 || row.others_per_unit_year > 0) ? ` · ${row.per_unit_year} a year per unit, against ${row.others_per_unit_year} for other makers` : ""}
                   </span>
@@ -218,7 +218,7 @@ function Suppliers() {
             <CardHeader className="pb-2"><CardTitle className="flex flex-wrap items-center justify-between gap-2 text-base">{row.name}
               {!row.enough && <Badge variant="outline" className="normal-case">{row.note}</Badge>}
               {row.late_now > 0 && <Badge variant="destructive" className="normal-case">{row.late_now} late now</Badge>}
-            </CardTitle><CardDescription>Supplier · {row.orders} order(s), {row.delivered} delivered</CardDescription></CardHeader>
+            </CardTitle><CardDescription>Supplier · {plural(row.orders, "order")}, {row.delivered} delivered</CardDescription></CardHeader>
             <CardContent className="grid grid-cols-2 gap-2 pt-0 sm:grid-cols-4">
               <Stat label="Usual delivery" value={days(row.median_lead_days)} />
               <Stat label="On time" value={row.on_time_share == null ? "—" : `${Math.round(row.on_time_share * 100)}%`} hint={`${row.on_time} of ${row.with_promise} with a promised date`} />
@@ -232,15 +232,18 @@ function Suppliers() {
           <Card key={row.id} aria-label={`Contractor ${row.name}`}>
             <CardHeader className="pb-2"><CardTitle className="flex flex-wrap items-center justify-between gap-2 text-base">{row.name}
               {!row.enough && <Badge variant="outline" className="normal-case">{row.note}</Badge>}</CardTitle>
-              <CardDescription>Contractor · {row.jobs} job(s) fitted, {row.equipment_installed} unit(s) in service</CardDescription></CardHeader>
+              <CardDescription>Contractor · {plural(row.jobs, "job")} fitted, {plural(row.equipment_installed, "unit")} in service</CardDescription></CardHeader>
             <CardContent className="grid grid-cols-2 gap-2 pt-0">
-              <Stat label="Came back within 30 days" value={row.came_back} hint={`of ${row.jobs} jobs`} />
+              <Stat label="Came back within 30 days" value={row.came_back} hint={`of ${plural(row.jobs, "job")}`} />
               <Stat label="Usual time to fit after delivery" value={days(row.median_fit_days)} />
             </CardContent>
           </Card>
         ))}
       </div>
-      {!vendors.length && !contractors.length && <EmptyState>No suppliers or contractors in the register yet.</EmptyState>}
+      {!vendors.length && !contractors.length && !query.data.no_orders_yet?.length && <EmptyState>No suppliers or contractors in the register yet.</EmptyState>}
+      {(query.data.no_orders_yet?.length ?? 0) > 0 && (
+        <p className="m-0 text-sm text-muted-foreground"><strong className="text-foreground">Nothing ordered or fitted yet:</strong> {query.data.no_orders_yet!.join(", ")}. They appear here with their first order.</p>
+      )}
       <p className="m-0 text-xs text-muted-foreground">{rule} {note}</p>
     </div>
   );

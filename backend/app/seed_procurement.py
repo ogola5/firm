@@ -41,6 +41,67 @@ OPEN = [
 ]
 
 
+# The small sample has only last week's faults, too recent for a part to have been ordered and fitted. These few
+# earlier faults, each fixed by replacing a part, give "Time to replace" and the supplier cards something to show.
+# (equipment id, symptom, cause category, what was found, days ago)
+SAMPLE_HISTORY = [
+    ("EQ-015", "Won't open / close", "component_failed", "Actuator motor winding burnt out", 205),
+    ("EQ-014", "Leaking", "leak_seal", "Mechanical seal worn through", 160),
+    ("EQ-005", "Communication lost", "component_failed", "RTU power supply module failed", 118),
+    ("EQ-019", "Won't open / close", "wear", "Actuator gearbox worn", 84),
+    ("EQ-022", "Unexpected trip", "component_failed", "Pump bearing failed; unit beyond repair", 52),
+]
+
+# Asked for from the equipment page, waiting for the Electrical Chief Technician (Nairobi) to approve.
+SAMPLE_EQUIPMENT_REQUEST = ("EQ-027", "Actuator limit switch kit", "LSK-90", "Limit switch sticking; found during the routine check.")
+
+
+def _sample_history_faults(db, now) -> list[Fault]:
+    from app.models import Diagnosis
+    from app.services.audit import add_event
+
+    faults = []
+    for k, (equipment_id, symptom, cause, found, days_ago) in enumerate(SAMPLE_HISTORY):
+        equipment = db.get(Equipment, equipment_id)
+        if not equipment or db.get(Fault, f"FAULT-HIST-{k + 1:02d}"):
+            continue
+        slug = equipment.section.lower().replace(" ", "-")
+        reported = now - timedelta(days=days_ago, hours=(k * 5) % 9)
+        restored = reported + timedelta(hours=5 + k * 2)  # back in service on a temporary fix; the part came later
+        fault = Fault(
+            id=f"FAULT-HIST-{k + 1:02d}", reference=f"KPC-DMO-H{k + 1:04d}", equipment_id=equipment.id,
+            reporter_id="USER-operations", category=equipment.category, symptom=symptom,
+            severity=("High", "Medium", "Critical", "Medium", "High")[k], description="Synthetic demonstration fault record.",
+            status="CLOSED", assigned_section=equipment.section, created_at=reported,
+            acknowledged_at=reported + timedelta(minutes=12 + k * 7), restored_at=restored,
+            operational_impact="Running reduced: Working, but limited", seen_via="SCADA", observed_at=reported - timedelta(minutes=10),
+        )
+        db.add(fault)
+        db.flush()
+        add_event(db, fault.id, "FAULT_REPORTED", "USER-operations", {"severity": fault.severity}, reported)
+        add_event(db, fault.id, "FAULT_ACKNOWLEDGE", f"USER-st-{slug}", {}, fault.acknowledged_at)
+        add_event(db, fault.id, "FAULT_RESTORE", f"USER-pt-{slug}", {}, restored)
+        add_event(db, fault.id, "FAULT_CLOSE", f"USER-ct-{slug}", {}, restored + timedelta(hours=1))
+        diagnosis = Diagnosis(
+            id=f"DIAG-HIST-{k + 1:02d}", fault_id=fault.id, author_id=f"USER-pt-{slug}", possible_cause=found,
+            diagnostic_method="Inspected and tested on site under the approved procedure.",
+            observations="Synthetic observation recorded during the demonstration investigation.",
+            test_results="Illustrative test result; verify against site procedures before use.",
+            confidence=0.9, verification_status="CONFIRMED", cause_category=cause, created_at=reported + timedelta(hours=2),
+        )
+        db.add(diagnosis)
+        db.flush()
+        db.add(Intervention(
+            id=f"INT-HIST-{k + 1:02d}", fault_id=fault.id, diagnosis_id=diagnosis.id, actor_id=f"USER-pt-{slug}",
+            corrective_action="Temporary repair to restore service; the failed part replaced when the new one arrived.",
+            tools_materials="Replacement part from the supplier", outcome="SUCCESS", action_type="replace",
+            notes="Synthetic successful intervention; illustrative only.", created_at=restored,
+        ))
+        faults.append(fault)
+    db.flush()
+    return faults
+
+
 def _history(*steps: tuple[object, str, str]) -> str:
     return json.dumps([{"at": utc_datetime(at).isoformat(), "by": by, "what": what} for at, by, what in steps])
 
@@ -104,6 +165,17 @@ def seed_procurement(db) -> None:
                 steps.append((rpl.delivered_at, "Demo Procurement Officer", "Delivered (arrived in good order)"))
         rpl.history = _history(*steps)
         db.add(rpl)
+
+    equipment_id, item, part, reason = SAMPLE_EQUIPMENT_REQUEST
+    equipment = db.get(Equipment, equipment_id)
+    if equipment:
+        slug = equipment.section.lower().replace(" ", "-")
+        asked = now - timedelta(hours=26)
+        db.add(Replacement(
+            id=f"RPL-DEMO-{count + 1:03d}", reference=reference(), equipment_id=equipment.id, item=item, part_number=part,
+            quantity=2, whole_unit=0, reason=reason, status="REQUESTED", requested_by_id=f"USER-pt-{slug}",
+            requested_at=asked, updated_at=asked, history=_history((asked, "Demo technician", "Asked for")),
+        ))
     db.flush()
 
     # Finished ones: parts that were replaced in past fixes, ordered from different suppliers.
@@ -113,9 +185,9 @@ def seed_procurement(db) -> None:
                Fault.created_at >= now - timedelta(days=340))
         .order_by(Fault.created_at.desc())
     ).unique().all()
-    if not finished:
-        finished = [fault for fault in (db.get(Fault, "FAULT-00007"),) if fault and fault.status in ("RESTORED", "CLOSED")]
-    limit = 2 if settings.sample_seed else 16
+    if settings.sample_seed:
+        finished = _sample_history_faults(db, now)
+    limit = len(SAMPLE_HISTORY) if settings.sample_seed else 16
     for k, fault in enumerate(finished[:limit]):
         equipment = fault.equipment
         slug = equipment.section.lower().replace(" ", "-")

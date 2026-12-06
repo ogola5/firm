@@ -45,7 +45,12 @@ export type VendorRow = {
   claims_refused: number; late_now: number; enough: boolean; note: string;
 };
 export type ContractorRow = { id: string; name: string; jobs: number; came_back: number; median_fit_days: number | null; equipment_installed: number; enough: boolean; note: string };
-export type Scorecards = { makers: { rows: MakerRow[]; rule: string; window_years: number }; vendors: VendorRow[]; contractors: ContractorRow[]; rule: string; note: string };
+export type Scorecards = { makers: { rows: MakerRow[]; rule: string; window_years: number }; vendors: VendorRow[]; contractors: ContractorRow[]; no_orders_yet?: string[]; rule: string; note: string };
+
+/** "1 order", "3 orders", "1 delivery", "0 deliveries". */
+export function plural(count: number, one: string, many = `${one}s`): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
 
 export type Origin = {
   manufacturer_id: string | null; manufacturer: string; model: string; supplier_id: string | null; supplier: string;

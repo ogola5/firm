@@ -361,6 +361,7 @@ def supplier_scorecard(db: Session, today: date | None = None) -> dict:
     items = db.scalars(select(Replacement).where(Replacement.status != "CANCELLED")).all()
     vendors = []
     contractors = []
+    unused = []  # registered, nothing ordered from or fitted by them yet: named once, not shown as empty cards
     for company in companies.values():
         kinds = kinds_of(company)
         if "VENDOR" in kinds:
@@ -376,6 +377,10 @@ def supplier_scorecard(db: Session, today: date | None = None) -> dict:
             claims = [item for item in mine if item.warranty_claim in ("HONOURED", "REFUSED")]
             late_now = [item for item in mine if item.status == "ORDERED" and item.promised_on and item.promised_on < today]
             enough = len(delivered) >= MIN_DELIVERIES
+            if not mine:
+                if "CONTRACTOR" not in kinds:
+                    unused.append(company.name)
+                continue
             vendors.append({
                 "id": company.id, "name": company.name, "orders": len(mine), "delivered": len(delivered),
                 "median_lead_days": _median([value for value in leads if value is not None]),
@@ -387,7 +392,8 @@ def supplier_scorecard(db: Session, today: date | None = None) -> dict:
                 "claims_refused": sum(1 for item in claims if item.warranty_claim == "REFUSED"),
                 "late_now": len(late_now),
                 "enough": enough,
-                "note": "" if enough else f"Only {len(delivered)} deliver{'y' if len(delivered) == 1 else 'ies'}: too few to judge",
+                "note": "" if enough else ("Nothing delivered yet" if not delivered
+                                           else f"Only {_count(len(delivered), 'delivery', 'deliveries')}: too few to judge"),
             })
         if "CONTRACTOR" in kinds:
             mine = [item for item in items if item.contractor_id == company.id and item.installed_at]
@@ -396,22 +402,29 @@ def supplier_scorecard(db: Session, today: date | None = None) -> dict:
             fit_days = [_days(item.delivered_at, item.installed_at) for item in mine if item.delivered_at]
             units = db.query(Equipment).filter(Equipment.installer_id == company.id).count()
             enough = len(mine) >= MIN_DELIVERIES
+            if not mine and not units:
+                unused.append(company.name)
+                continue
             contractors.append({
                 "id": company.id, "name": company.name, "jobs": len(mine), "came_back": len(came_back),
                 "median_fit_days": _median([value for value in fit_days if value is not None]),
                 "equipment_installed": units, "enough": enough,
-                "note": "" if enough else f"Only {len(mine)} job{'' if len(mine) == 1 else 's'}: too few to judge",
+                "note": "" if enough else ("No jobs recorded yet" if not mine else f"Only {_count(len(mine), 'job')}: too few to judge"),
             })
     vendors.sort(key=lambda row: (not row["enough"], -(row["on_time_share"] or 0), row["name"]))
     contractors.sort(key=lambda row: (not row["enough"], row["came_back"], row["name"]))
     return {
-        "vendors": vendors, "contractors": contractors,
+        "vendors": vendors, "contractors": contractors, "no_orders_yet": sorted(set(unused)),
         "rule": (f"Suppliers: delivery time from order to arrival; on time means by the date they promised; problems are "
                  f"deliveries that arrived damaged, wrong or not working; 'failed soon' means the part they supplied failed "
                  f"within {SOON_AFTER_DAYS} days of fitting from a cause in the equipment itself. Contractors: equipment they "
                  f"fitted that had a fault within {CAME_BACK_DAYS} days (operating errors not counted). "
                  f"Judged only with at least {MIN_DELIVERIES} records."),
     }
+
+
+def _count(number: int, one: str, many: str | None = None) -> str:
+    return f"{number} {one if number == 1 else (many or one + 's')}"
 
 
 def equipment_origin(db: Session, equipment: Equipment, today: date | None = None) -> dict:
