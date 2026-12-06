@@ -28,6 +28,21 @@ SYSTEMS: list[dict] = [
                     (420, "Lube-oil pumps panel reset button replaced; it must now be held until it clicks.", "pt-electrical")],
     },
     {
+        "id": "SYS-PS10-RECEPTION", "name": "Line 1 reception and metering", "station": "PS10", "legacy": False,
+        "tags": ["10-PIG-101", "10-PT-101", "10-PSV-101", "10-MOV-101", "10-STR-101A", "10-STR-101B", "10-PCV-101",
+                 "10-FT-201", "10-FT-202", "10-PT-201", "10-TT-201", "10-DT-201", "10-PLC-101", "10-FC-101"],
+        "description": "Where Line 1 from Mombasa arrives at Nairobi Terminal: the pig receiver, arrival pressure, surge relief, "
+                       "inlet valve, duty and standby filters, back-pressure control and two metering streams with their "
+                       "pressure, temperature and density, read by the flow computer and the reception PLC.",
+        "connects": "The back-pressure control valve holds the line pressure up so product does not flash in the meters; if the "
+                    "arrival pressure transmitter fails, the valve goes to its safe position and flow drops. A blocked duty filter "
+                    "shows first as a rising pressure difference, then low flow on both meters. The flow computer needs pressure, "
+                    "temperature and density from stream 1 to correct the volume: a bad reading there corrupts the custody figure "
+                    "without any alarm on the meter itself.",
+        "limitations": "The surge relief valve is tested only at shutdowns; its last test date is on paper at the reception office.",
+        "changes": [(700, "Metering stream 2 added beside stream 1; it shares stream 1's density meter.", "senior-engineer-systems-automation")],
+    },
+    {
         "id": "SYS-PS1-BOOSTER-A", "name": "Booster pump A", "station": "PS1", "legacy": False,
         "tags": ["1-P-101A", "1-VFD-101A", "1-PT-101A"],
         "description": "Booster pump A with its drive and discharge pressure transmitter.",
@@ -88,8 +103,9 @@ def _user(db, username: str) -> str:
 
 def seed_systems(db) -> None:
     now = utcnow()
-    # The small sample keeps the Line 4 pump A unit (the guided demo's legacy system); the full set has eight.
-    specs = [spec for spec in SYSTEMS if spec["id"] == "SYS-L4-PUMP-A"] if settings.sample_seed else SYSTEMS
+    # The small sample keeps the Line 4 pump A unit (the guided demo's legacy system) and PS10's Line 1 reception
+    # (the terminal the demo centres on); the full set has all of them.
+    specs = [spec for spec in SYSTEMS if spec["id"] in ("SYS-L4-PUMP-A", "SYS-PS10-RECEPTION")] if settings.sample_seed else SYSTEMS
     for spec in specs:
         system = db.get(System, spec["id"])
         if not system and db.scalar(select(System.id).where(System.name == spec["name"])):

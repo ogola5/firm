@@ -43,6 +43,8 @@ TYPE_NAMES: dict[str, str] = {
     "LT": "Level transmitters", "PT": "Pressure transmitters", "TT": "Temperature transmitters", "FT": "Flow meters",
     "FC": "Flow computers", "PLC": "PLCs", "RTU": "RTUs", "RAD": "Telemetry radios", "HMI": "SCADA workstations",
     "TX": "Transformers", "AC": "Air compressors", "VMS": "Vibration monitors", "LOP": "Lube oil pump panels",
+    "PIG": "Pig receivers", "PSV": "Relief valves", "PCV": "Pressure control valves", "DT": "Density meters",
+    "MCC": "Motor control centres", "UPS": "UPS units",
 }
 TYPE_ALIASES = {"P": "PUMP"}
 

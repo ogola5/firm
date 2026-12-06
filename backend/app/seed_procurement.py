@@ -31,6 +31,8 @@ MAKER_BY_TYPE = {
     "PUMP": "CO-ALPHA", "MOV": "CO-BETA", "CV": "CO-BETA", "LT": "CO-GAMMA", "PT": "CO-GAMMA", "TT": "CO-GAMMA",
     "FT": "CO-GAMMA", "VFD": "CO-DELTA", "PLC": "CO-DELTA", "RTU": "CO-DELTA", "RAD": "CO-DELTA", "HMI": "CO-DELTA",
     "FC": "CO-DELTA", "VMS": "CO-DELTA",
+    "PCV": "CO-BETA", "PSV": "CO-BETA", "PIG": "CO-OMEGA", "STR": "CO-OMEGA", "DT": "CO-ZETA", "MCC": "CO-DELTA",
+    "UPS": "CO-DELTA", "TX": "CO-DELTA",
 }
 
 # Open replacements, one at each step: (fault id, item, part number, whole unit, status, vendor, maker, days ago).
