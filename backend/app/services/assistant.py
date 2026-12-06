@@ -281,7 +281,9 @@ procedures, expert know-how). This is illustrative demonstration data.
 Rules:
 - Use only the records. If they do not answer the question, say so plainly and suggest what to search for instead.
   Never invent equipment, causes, readings, part numbers, procedures or people.
-- Cite the references you rely on in square brackets, exactly as given, e.g. [KPC-DMO-00012] or [PU-LIB-0001].
+- Cite the fault and procedure references you rely on in square brackets, exactly as given and one per bracket,
+  e.g. [KPC-DMO-00012] [PU-LIB-0001]. Refer to systems and equipment by their name or tag (e.g. "Line 4 pump A unit",
+  "11-VMS-401"), never with made-up codes.
 - Say how often a cause occurred when the records show it. Mention what did NOT work, so it is not repeated.
 - Safety first: before any hands-on step, remind the reader to follow the permit, isolation and site safety procedures.
 - Plain English, short sentences, no jargon a technician would not use. Use short headings or numbered steps where helpful.
@@ -289,33 +291,44 @@ Rules:
 """
 
 
-def _model_answer(question: str, found: dict, user: User) -> tuple[str, str]:
-    """Ask OpenRouter (the first model, then the fallback) to write the answer from the records. Returns (text, model)."""
-    models = [name for name in (settings.assistant_model.strip(), settings.assistant_fallback_model.strip()) if name]
-    body = {
-        "model": models[0],
-        "messages": [
-            {"role": "system", "content": SYSTEM_PROMPT + "\n" + STYLE[level(user)]},
-            {"role": "user", "content": f"Question from {user.display_name} ({role_key(user)}):\n{question}\n\n"
-                                        f"Records (JSON):\n{json.dumps(found, ensure_ascii=False, default=str)[:24000]}"},
-        ],
-        "temperature": 0.2,
-        "max_tokens": 700,
-        # OpenRouter: only providers that do not keep or train on the data.
-        "provider": {"data_collection": "deny"},
-    }
-    if len(models) > 1:
-        body["models"] = models  # OpenRouter tries them in order
-    response = httpx.post(OPENROUTER_URL, json=body, timeout=TIMEOUT_SECONDS, headers={
+def _call(model: str, messages: list[dict]) -> tuple[str, str]:
+    """One model on OpenRouter. Thinking models are asked to keep their reasoning short, so the answer fits."""
+    response = httpx.post(OPENROUTER_URL, timeout=TIMEOUT_SECONDS, headers={
         "Authorization": f"Bearer {settings.openrouter_api_key}",
         "HTTP-Referer": settings.app_url, "X-Title": "KPC Maintenance demo",
+    }, json={
+        "model": model,
+        "messages": messages,
+        "temperature": 0.2,
+        "max_tokens": 1800,
+        "reasoning": {"effort": "low", "exclude": True},
+        # OpenRouter: only providers that do not keep or train on the data.
+        "provider": {"data_collection": "deny"},
     })
     response.raise_for_status()
     data = response.json()
-    text = (data.get("choices") or [{}])[0].get("message", {}).get("content", "").strip()
+    choice = (data.get("choices") or [{}])[0]
+    text = ((choice.get("message") or {}).get("content") or "").strip()
     if not text:
-        raise ValueError("The model returned no answer")
-    return text, str(data.get("model") or models[0])
+        raise ValueError(f"{model} returned no answer (finish: {choice.get('finish_reason') or 'unknown'})")
+    return text, str(data.get("model") or model)
+
+
+def _model_answer(question: str, found: dict, user: User) -> tuple[str, str]:
+    """The first model writes the answer from the records; if it fails or returns nothing, the fallback model does."""
+    models = [name for name in (settings.assistant_model.strip(), settings.assistant_fallback_model.strip()) if name]
+    messages = [
+        {"role": "system", "content": SYSTEM_PROMPT + "\n" + STYLE[level(user)]},
+        {"role": "user", "content": f"Question from {user.display_name} ({role_key(user)}):\n{question}\n\n"
+                                    f"Records (JSON):\n{json.dumps(found, ensure_ascii=False, default=str)[:24000]}"},
+    ]
+    problems = []
+    for model in models:
+        try:
+            return _call(model, messages)
+        except Exception as exc:  # try the next model
+            problems.append(f"{model}: {type(exc).__name__}: {str(exc)[:120]}")
+    raise RuntimeError(" | ".join(problems) or "No model set")
 
 
 def ai_ready() -> bool:

@@ -45,8 +45,8 @@ services:
       - key: OPENROUTER_API_KEY
         sync: false
       - key: ASSISTANT_MODEL
-        sync: false
+        value: deepseek/deepseek-v4.1-flash
       - key: ASSISTANT_FALLBACK_MODEL
-        sync: false
+        value: google/gemini-3.8-flash
       - key: SEED_PROFILE
         value: sample   # one small example per page; the system grows from real use ("full" = large illustrative history)

@@ -126,9 +126,9 @@ class Settings(BaseSettings):
     # answers from the records. The key is set only in the environment (never in the app or the code).
     assistant_enabled: bool = True
     openrouter_api_key: str = ""
-    # OpenRouter model names, e.g. the ones your OpenClaw uses; the second is tried if the first fails.
-    assistant_model: str = ""
-    assistant_fallback_model: str = ""
+    # OpenRouter model names; the second is tried if the first fails or returns nothing.
+    assistant_model: str = "deepseek/deepseek-v4.1-flash"
+    assistant_fallback_model: str = "google/gemini-3.8-flash"
     assistant_questions_per_hour: int = 30
 
     @property

@@ -21,6 +21,8 @@ os.environ["REPORT_SCHEDULER"] = "false"
 os.environ.setdefault("SEED_PROFILE", "full")
 # The approval steps are tested as such; the demonstration switch (accounts work at once) is tested on its own.
 os.environ.setdefault("ENROLMENT_AUTO_APPROVE", "false")
+# Never call OpenRouter from the tests (a key in backend/.env would otherwise be used): the model is faked where tested.
+os.environ["OPENROUTER_API_KEY"] = ""
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 

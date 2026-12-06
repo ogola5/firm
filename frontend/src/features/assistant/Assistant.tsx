@@ -44,7 +44,9 @@ function AnswerText({ text, sources }: { text: string; sources: Source[] }) {
     blocks.push(list.ordered ? <ol key={blocks.length} className="m-0 grid gap-1 pl-5">{items}</ol> : <ul key={blocks.length} className="m-0 grid gap-1 pl-5">{items}</ul>);
     list = null;
   };
-  for (const raw of text.replace(/\[([A-Z]+-[A-Z]+-\d{4,5})\]/g, "$1").split("\n")) {
+  // References arrive as [KPC-DMO-00012] or [KPC-LIB-0001, KPC-LIB-0002]: show them without brackets (they become links).
+  const tidy = text.replace(/\[((?:[A-Z0-9]+(?:-[A-Z0-9]+)+)(?:\s*,\s*[A-Z0-9]+(?:-[A-Z0-9]+)+)*)\]/g, "($1)");
+  for (const raw of tidy.split("\n")) {
     const line = raw.trim();
     const bullet = line.match(/^[-*•]\s+(.*)$/);
     const numbered = line.match(/^\d+[.)]\s+(.*)$/);

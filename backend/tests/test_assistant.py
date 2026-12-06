@@ -68,6 +68,25 @@ def test_when_the_model_fails_the_records_answer_stands_in(monkeypatch):
     assert "TimeoutError" in client.get("/api/v1/admin/health", headers=headers("admin")).json()["assistant"]["last_error"]
 
 
+def test_an_empty_answer_from_the_first_model_goes_to_the_fallback(monkeypatch):
+    calls = []
+
+    def call(model, messages):
+        calls.append(model)
+        if model == "first/model":
+            raise ValueError("first/model returned no answer (finish: length)")
+        return "From the fallback [KPC-LIB-0001].", model
+
+    monkeypatch.setattr(settings, "openrouter_api_key", "test-key")
+    monkeypatch.setattr(assistant, "_call", call)
+    monkeypatch.setattr("app.services.system_settings.DEFAULTS", {
+        **__import__("app.services.system_settings", fromlist=["DEFAULTS"]).DEFAULTS,
+        "assistant_model": "first/model", "assistant_fallback_model": "second/model"})
+    body = ask("pt-mechanical", "line 4 pump A won't start").json()
+    assert calls == ["first/model", "second/model"]
+    assert body["used_ai"] is True and body["model"] == "second/model"
+
+
 def test_answers_stay_within_each_persons_permissions():
     # Another region's technician does not get Nairobi's Line 4 records.
     coast = ask("st-mechanical-coast", "line 4 pump A won't start").json()
