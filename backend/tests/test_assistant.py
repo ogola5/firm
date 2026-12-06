@@ -26,7 +26,7 @@ def test_a_technician_gets_the_system_its_parts_past_faults_and_the_procedure_fr
     kinds = {source["kind"] for source in body["sources"]}
     assert {"equipment", "system", "fault"} <= kinds
     assert any(source["label"] == "Line 4 pump A unit" for source in body["sources"])
-    assert "11-VMS-401" in body["answer"]  # a part of the system
+    assert "21B-VMS-401A" in body["answer"]  # a part of the system
     assert "vibration monitor" in body["answer"].lower()  # how the parts work together, and what was found before
 
 
@@ -90,7 +90,7 @@ def test_an_empty_answer_from_the_first_model_goes_to_the_fallback(monkeypatch):
 def test_answers_stay_within_each_persons_permissions():
     # Another region's technician does not get Nairobi's Line 4 records.
     coast = ask("st-mechanical-coast", "line 4 pump A won't start").json()
-    assert not any(source["kind"] == "fault" and "11-P-401" in source["label"] for source in coast["sources"])
+    assert not any(source["kind"] == "fault" and "21B-P-401A" in source["label"] for source in coast["sources"])
     # HR sees no fault records; the CEO gets counts only.
     hr = ask("hr", "why does line 4 pump A not start?").json()
     assert hr["sources"] == [] and "does not see" in hr["answer"]

@@ -26,7 +26,7 @@ COMPANIES = [
 ]
 
 # Maker by equipment tag; anything not listed by type below.
-MAKER_BY_TAG = {"11-P-601": "CO-OMEGA", "11-P-501": "CO-OMEGA", "FT-101": "CO-ZETA", "11-LT-501": "CO-ZETA"}
+MAKER_BY_TAG = {"11A-P-601": "CO-OMEGA", "11-P-501": "CO-OMEGA", "1-FT-101": "CO-ZETA", "11-LT-501": "CO-ZETA"}
 MAKER_BY_TYPE = {
     "PUMP": "CO-ALPHA", "MOV": "CO-BETA", "CV": "CO-BETA", "LT": "CO-GAMMA", "PT": "CO-GAMMA", "TT": "CO-GAMMA",
     "FT": "CO-GAMMA", "VFD": "CO-DELTA", "PLC": "CO-DELTA", "RTU": "CO-DELTA", "RAD": "CO-DELTA", "HMI": "CO-DELTA",
@@ -126,7 +126,7 @@ def seed_procurement(db) -> None:
         name = next(item[1] for item in COMPANIES if item[0] == maker)
         installed = today - timedelta(days=365 * (2 + (index * 3) % 7) + index * 11)
         equipment.manufacturer_id, equipment.manufacturer = maker, name
-        equipment.supplier_id = "CO-COAST" if equipment.station in ("PS01", "DEPOT01") else ("CO-ALPHA" if maker == "CO-ALPHA" else "CO-HIGHLAND")
+        equipment.supplier_id = "CO-COAST" if equipment.station in ("PS1", "PS27") else ("CO-ALPHA" if maker == "CO-ALPHA" else "CO-HIGHLAND")
         equipment.installer_id = "CO-EPSILON" if index % 3 == 0 else None
         equipment.installed_on = installed
         equipment.warranty_until = installed + timedelta(days=730)

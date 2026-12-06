@@ -18,7 +18,7 @@ RECENCY_HALF_LIFE_DAYS = 120
 # Equipment credit: same item 1.0; related (works in the same system) 0.6; same type 0.5.
 RELATED_EQUIPMENT = 0.6
 SAME_TYPE = 0.5
-# Tags with different letters for the same type (11-P-501 and PUMP-101 are both pumps). Mirrors catalogue.TYPE_ALIASES.
+# Tags with different letters for the same type (11-P-501 and 1-P-101A are both pumps). Mirrors catalogue.TYPE_ALIASES.
 TYPE_ALIASES = {"P": "PUMP"}
 
 

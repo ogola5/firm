@@ -7,10 +7,10 @@ import { apiGet, apiToken, menuLink, openFault, signIn, signOut, type Row } from
 
 test("a part goes from the fault page to fitted, each step by the right person", async ({ page, request }) => {
   const token = await apiToken(request, "st-mechanical");
-  const faults = await apiGet<{ items?: Row[] } | Row[]>(request, token, "/api/v1/faults?search=11-P-401");
+  const faults = await apiGet<{ items?: Row[] } | Row[]>(request, token, "/api/v1/faults?search=21B-P-401A");
   const rows = Array.isArray(faults) ? faults : (faults.items ?? []);
   const fault = rows.find((row) => !["CLOSED"].includes(String(row.status))) ?? rows[0];
-  test.skip(!fault, "No fault on 11-P-401 in this data");
+  test.skip(!fault, "No fault on 21B-P-401A in this data");
   const item = `Coupling insert ${Date.now() % 100000}`;
 
   await signIn(page, "st-mechanical");

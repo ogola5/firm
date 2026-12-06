@@ -17,7 +17,7 @@ test("CT asks the regional SE, the SE takes it to the CE, the CE sees only what 
   test.setTimeout(180_000);
   const operations = await apiToken(request, "operations");
   // Mechanical, Nairobi, never fixed recently (a fault on recently fixed equipment goes straight to the CE).
-  const pump = (await apiGet<Row[]>(request, operations, "/api/v1/equipment?search=11-STR-601")).find((row) => row.tag === "11-STR-601")!;
+  const pump = (await apiGet<Row[]>(request, operations, "/api/v1/equipment?search=11A-STR-601")).find((row) => row.tag === "11A-STR-601")!;
   const fault = await apiPost<{ id: string; reference: string }>(request, operations, "/api/v1/faults", {
     equipment_id: pump.id, symptom: "Blocked strainer", severity: "High",
     operational_impact: "Stopped: Operation stopped or at risk",

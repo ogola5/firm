@@ -40,17 +40,17 @@ def test_equipment_search_understands_tags_and_plain_descriptions():
         rows = client.get("/api/v1/equipment", params={"search": query}, headers=operations).json()
         return rows[0]["tag"]
 
-    assert first("tank 601 inlet valve") == "11-MOV-601"
-    assert first("T601 inlet") == "11-MOV-601"
+    assert first("tank 601 inlet valve") == "11A-MOV-601"
+    assert first("T601 inlet") == "11A-MOV-601"
     assert first("mov 501") == "11-MOV-501"
     assert first("11-mov-501") == "11-MOV-501"
-    assert first("tank 601 level") == "11-LT-601"
-    assert first("booster pump b") == "PUMP-102"
+    assert first("tank 601 level") == "11A-LT-601"
+    assert first("booster pump b") == "1-P-101B"
 
 
 def test_report_records_how_and_when_it_was_seen():
     operations = headers("operations")
-    valve = equipment_by_tag("11-MOV-601")
+    valve = equipment_by_tag("11A-MOV-601")
     seen = datetime.now(timezone.utc) - timedelta(minutes=40)
     report = client.post("/api/v1/faults", headers=operations, json={
         "equipment_id": valve["id"], "symptom": "Won't open / close", "operational_impact": "Stopped",

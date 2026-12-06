@@ -25,7 +25,7 @@ def asset(tag: str) -> dict:
 
 def test_a_new_safety_fault_is_first_for_systems_automation():
     fault = client.post("/api/v1/faults", headers=headers("operations"), json={
-        "equipment_id": asset("11-MOV-602")["id"], "symptom": "Leaking", "operational_impact": "Running reduced: Working, but limited",
+        "equipment_id": asset("11A-MOV-602")["id"], "symptom": "Leaking", "operational_impact": "Running reduced: Working, but limited",
         "safety_hazard": True}).json()
     rows = items("automation")
     assert rows[0]["safety"] is True and rows[0]["priority"] == 0
@@ -42,7 +42,7 @@ def test_each_role_gets_its_own_kind_of_item():
 
 
 def test_equipment_summary_brings_everything_together_and_respects_scope():
-    pump = asset("11-P-401")
+    pump = asset("21B-P-401A")
     summary = client.get(f"/api/v1/equipment/{pump['id']}/summary", headers=headers("st-mechanical")).json()
     assert summary["type_code"] == "PUMP" and summary["system"]["name"] == "Line 4 pump A unit"
     assert summary["fault_count"] >= 1 and summary["usual_causes"]

@@ -39,18 +39,18 @@ def mail_to(username: str, subject_part: str) -> bool:
 
 
 def test_regional_staff_see_their_region_and_the_chief_engineer_sees_the_whole_section():
-    nairobi_pump, coast_pump = asset("11-P-401"), asset("PUMP-101")
+    nairobi_pump, coast_pump = asset("21B-P-401A"), asset("1-P-101A")
     assert (nairobi_pump["region"], coast_pump["region"]) == ("Nairobi", "Coast")
     assert nairobi_pump["section"] == coast_pump["section"] == "Mechanical"
 
     def tags(username):
         return {row["tag"] for row in client.get("/api/v1/equipment", headers=headers(username)).json()}
 
-    assert "11-P-401" in tags("st-mechanical") and "PUMP-101" not in tags("st-mechanical")
-    assert "PUMP-101" in tags("st-mechanical-coast") and "11-P-401" not in tags("st-mechanical-coast")
-    assert {"PUMP-101", "11-P-401"} <= tags("chief-engineer-mechanical")
+    assert "21B-P-401A" in tags("st-mechanical") and "1-P-101A" not in tags("st-mechanical")
+    assert "1-P-101A" in tags("st-mechanical-coast") and "21B-P-401A" not in tags("st-mechanical-coast")
+    assert {"1-P-101A", "21B-P-401A"} <= tags("chief-engineer-mechanical")
 
-    fault_id = report("PUMP-101")
+    fault_id = report("1-P-101A")
     assert client.get(f"/api/v1/faults/{fault_id}", headers=headers("ct-mechanical")).status_code == 404
     assert client.get(f"/api/v1/faults/{fault_id}", headers=headers("ct-mechanical-coast")).status_code == 200
     assert client.get(f"/api/v1/faults/{fault_id}", headers=headers("chief-engineer-mechanical")).status_code == 200
@@ -63,7 +63,7 @@ def test_regional_staff_see_their_region_and_the_chief_engineer_sees_the_whole_s
 
 
 def test_a_safety_report_goes_straight_to_the_regional_senior_engineer_only():
-    fault_id = report("PUMP-101", safety_hazard=True, description="Smoke from the motor terminal box")
+    fault_id = report("1-P-101A", safety_hazard=True, description="Smoke from the motor terminal box")
     detail = client.get(f"/api/v1/faults/{fault_id}", headers=headers("operations")).json()
     assert detail["escalation_level"] == 1 and detail["escalated_to"] == "Senior Engineer"
     assert detail["escalation_reason"] == "Safety or environment hazard reported"
@@ -81,7 +81,7 @@ def test_a_safety_report_goes_straight_to_the_regional_senior_engineer_only():
 
 
 def test_ct_asks_the_senior_engineer_who_takes_it_to_the_chief_engineer_with_guidance():
-    fault_id = report("11-P-401")
+    fault_id = report("21B-P-401A")
     ask = {"to": "SE", "reason": "Alarms will not reset after two attempts"}
     assert client.post(f"/api/v1/faults/{fault_id}/escalate", headers=headers("st-mechanical"), json=ask).status_code == 403
     assert client.post(f"/api/v1/faults/{fault_id}/escalate", headers=headers("ct-mechanical"),
@@ -116,7 +116,7 @@ def fault_ref(fault_id: str) -> str:
 
 
 def test_not_back_in_service_after_eight_hours_goes_to_the_senior_engineer():
-    fault_id = report("11-VFD-401")
+    fault_id = report("21B-VFD-401A")
     with SessionLocal() as db:
         assert escalation.run(db, utcnow()) >= 0
         assert db.get(Fault, fault_id).escalation_level == 0
@@ -126,12 +126,12 @@ def test_not_back_in_service_after_eight_hours_goes_to_the_senior_engineer():
 
 
 def test_the_same_equipment_failing_again_within_30_days_of_a_fix_goes_to_the_chief_engineer():
-    first = report("11-VMS-401")
+    first = report("21B-VMS-401A")
     with SessionLocal() as db:
         fault = db.get(Fault, first)
         fault.status, fault.restored_at = "RESTORED", utcnow() - timedelta(days=5)
         db.commit()
-    again = report("11-VMS-401")
+    again = report("21B-VMS-401A")
     detail = client.get(f"/api/v1/faults/{again}", headers=headers("operations")).json()
     assert detail["escalation_level"] == 2 and "Came back within 30 days" in detail["escalation_reason"]
     ce = client.get("/api/v1/escalations", headers=headers("chief-engineer-systems-automation")).json()

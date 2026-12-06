@@ -270,7 +270,7 @@ def records_answer(found: dict, user: User) -> str:
         lines.append(f"### From {item['by']}: {item['title']}")
         lines.append(f"First checks: {item['first_checks']}" + (f" What fools people: {item['what_fools_people']}" if item["what_fools_people"] else ""))
     if not lines:
-        return ("I could not find anything in our records about that. Try the equipment tag (for example 11-P-401), "
+        return ("I could not find anything in our records about that. Try the equipment tag (for example 21B-P-401A), "
                 "its usual name (\"line 4 pump A\"), or the problem in a few words (\"valve won't close\").")
     return "\n".join(lines)
 
@@ -284,7 +284,7 @@ Rules:
   Never invent equipment, causes, readings, part numbers, procedures or people.
 - Cite the fault and procedure references you rely on in square brackets, exactly as given and one per bracket,
   e.g. [KPC-DMO-00012] [PU-LIB-0001]. Refer to systems and equipment by their name or tag (e.g. "Line 4 pump A unit",
-  "11-VMS-401"), never with made-up codes.
+  "21B-VMS-401A"), never with made-up codes.
 - Say how often a cause occurred when the records show it. Mention what did NOT work, so it is not repeated.
 - Safety first: before any hands-on step, remind the reader to follow the permit, isolation and site safety procedures.
 - Plain English, short sentences, no jargon a technician would not use. Use short headings or numbered steps where helpful.

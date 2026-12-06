@@ -15,7 +15,7 @@ test("a technician asks how a pump unit works and why it won't start; the answer
   await panel.getByRole("button", { name: "Send" }).click();
   const answer = panel.getByRole("article", { name: "Answer" });
   await expect(answer).toContainText("Line 4 pump A unit");
-  await expect(answer).toContainText("11-VMS-401");
+  await expect(answer).toContainText("21B-VMS-401A");
   await expect(answer).toContainText("Didn't work");
   await answer.getByText(/From \d+ record/).click();
   await expect(answer.getByRole("link", { name: /Line 4 pump A unit/ })).toBeVisible();

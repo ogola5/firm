@@ -33,16 +33,16 @@ describe("offline similarity (same rules as the server)", () => {
   });
 
   it("ranks related equipment and same-type (aliased) equipment, with reasons", () => {
-    const target = { ...base, id: "T", equipment_id: "PUMP-401", equipment_tag: "11-P-401", equipment_type: "P", system_id: "L4",
+    const target = { ...base, id: "T", equipment_id: "PUMP-401", equipment_tag: "21B-P-401A", equipment_type: "P", system_id: "L4",
       symptom: "Won't start", reported_at: "2026-11-20T00:00:00Z" };
-    const drive = { ...base, id: "D", reference: "R-D", equipment_id: "VFD-401", equipment_tag: "11-VFD-401", equipment_type: "VFD",
+    const drive = { ...base, id: "D", reference: "R-D", equipment_id: "VFD-401", equipment_tag: "21B-VFD-401A", equipment_type: "VFD",
       system_id: "L4", system_name: "Line 4 pump A unit", symptom: "Won't start", worked: ["Reset the drive"] };
-    const otherPump = { ...base, id: "P", reference: "R-P", equipment_id: "PUMP-101", equipment_tag: "PUMP-101", equipment_type: "PUMP",
+    const otherPump = { ...base, id: "P", reference: "R-P", equipment_id: "1-P-101A", equipment_tag: "1-P-101A", equipment_type: "PUMP",
       symptom: "Leaking", worked: ["Replaced the seal"] };
     const later = { ...drive, id: "L", reported_at: "2026-11-25T00:00:00Z" };
     const results = similarFaults(target, index([drive, otherPump, later]), 5, new Date("2026-11-21T00:00:00Z"));
     expect(results.map((row) => row.fault_id)).toEqual(["D", "P"]); // the later one is not "earlier"
-    expect(results[0].reasons).toContain("Related equipment (11-VFD-401, same Line 4 pump A unit)");
+    expect(results[0].reasons).toContain("Related equipment (21B-VFD-401A, same Line 4 pump A unit)");
     expect(results[1].reasons).toContain("Same type of equipment (PUMP)");
   });
 });

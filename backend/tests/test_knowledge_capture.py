@@ -129,7 +129,7 @@ def test_write_up_records_cause_action_and_a_drawing_difference_that_the_chief_v
     visit = client.post(f"/api/v1/faults/{fault}/visits", headers=technician, json={
         **base, "cause_category": "modification",
         "attempts": [{"action": "Re-terminated the limit switch at X5", "result": "worked", "action_type": "tighten"}],
-        "drawing_difference": {"description": "Close limit switch on terminal X5, drawing shows X3", "drawing_number": "ILL-PS02-E-0388",
+        "drawing_difference": {"description": "Close limit switch on terminal X5, drawing shows X3", "drawing_number": "ILL-PS11-E-0388",
                                "permanence": "PERMANENT"},
     })
     assert visit.status_code == 200, visit.text
@@ -158,13 +158,13 @@ def test_write_up_records_cause_action_and_a_drawing_difference_that_the_chief_v
 
 def test_known_differences_and_expert_notes_reach_the_job_card():
     operations = headers("operations")
-    valve = next(row for row in client.get("/api/v1/equipment?search=11-MOV-601", headers=operations).json() if row["tag"] == "11-MOV-601")
+    valve = next(row for row in client.get("/api/v1/equipment?search=11A-MOV-601", headers=operations).json() if row["tag"] == "11A-MOV-601")
     fault = client.post("/api/v1/faults", headers=operations, json={"equipment_id": valve["id"], "symptom": "Won't open / close",
                                                                     "operational_impact": "Stopped"}).json()["id"]
     context = client.get(f"/api/v1/faults/{fault}/context", headers=headers("ct-electrical")).json()
     assert any(item["status"] == "VERIFIED" and "X5" in item["description"] for item in context["drawing_differences"])
-    assert any(item["number"] == "ILL-PS02-E-0412" and item["status"] == "PAPER" for item in context["drawings"])
-    rtu = next(row for row in client.get("/api/v1/equipment?search=RTU-201", headers=operations).json() if row["tag"] == "RTU-201")
+    assert any(item["number"] == "ILL-PS11A-E-0412" and item["status"] == "PAPER" for item in context["drawings"])
+    rtu = next(row for row in client.get("/api/v1/equipment?search=10A-RTU-501", headers=operations).json() if row["tag"] == "10A-RTU-501")
     rtu_fault = client.post("/api/v1/faults", headers=operations, json={"equipment_id": rtu["id"], "symptom": "Communication lost",
                                                                         "operational_impact": "Running reduced"}).json()["id"]
     notes = client.get(f"/api/v1/faults/{rtu_fault}/context", headers=headers("automation")).json()["expert_notes"]

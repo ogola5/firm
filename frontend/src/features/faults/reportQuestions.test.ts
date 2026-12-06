@@ -28,7 +28,7 @@ describe("fault report questions", () => {
 
   it("composes the full report with the hazard first", () => {
     const lines = composeReport({
-      equipment: "11-MOV-601 · Tank 601 inlet valve", problem: "Won't open / close", answers: { from: "Both", position: "Fully closed" },
+      equipment: "11A-MOV-601 · Tank 601 inlet valve", problem: "Won't open / close", answers: { from: "Both", position: "Fully closed" },
       seen: "Seen on SCADA just now.", effect: "Stopped (operation stopped or at risk)", state: "Changed over to standby", hazard: "yes",
       actions: ["Reset from SCADA", "Told the shift supervisor"], notes: "Line 3 transfer delayed", callback: "ext 2231",
     });

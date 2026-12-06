@@ -15,7 +15,7 @@ async function phone(browser: Browser): Promise<Page> {
 
 test("a fault shows where it is and the one next step; tabs hold the rest", async ({ browser, request }) => {
   const operations = await apiToken(request, "operations");
-  const valve = (await apiGet<Row[]>(request, operations, "/api/v1/equipment?search=11-MOV-602")).find((row) => row.tag === "11-MOV-602")!;
+  const valve = (await apiGet<Row[]>(request, operations, "/api/v1/equipment?search=11A-MOV-602")).find((row) => row.tag === "11A-MOV-602")!;
   const fault = await apiPost<{ id: string; reference: string }>(request, operations, "/api/v1/faults", {
     equipment_id: valve.id, symptom: "Won't open / close", operational_impact: "Running reduced: Working, but limited",
     send_to: "Systems Automation",
@@ -52,7 +52,7 @@ test("a fault shows where it is and the one next step; tabs hold the rest", asyn
 
 test("anyone free takes another section's job and calls a colleague in to help", async ({ page, request }) => {
   const operations = await apiToken(request, "operations");
-  const strainer = (await apiGet<Row[]>(request, operations, "/api/v1/equipment?search=11-STR-601")).find((row) => row.tag === "11-STR-601")!;
+  const strainer = (await apiGet<Row[]>(request, operations, "/api/v1/equipment?search=11A-STR-601")).find((row) => row.tag === "11A-STR-601")!;
   const fault = await apiPost<{ id: string; assigned_section: string }>(request, operations, "/api/v1/faults", {
     equipment_id: strainer.id, symptom: "Blocked / no flow", operational_impact: "Running reduced: Working, but limited",
   });
@@ -128,13 +128,13 @@ test("search from the header goes to the equipment's own page; reporting from th
   await signIn(page, "operations");
   const search = page.getByRole("combobox", { name: "Search equipment, faults and the library" });
   await search.fill("pump 401");
-  await page.getByRole("option").filter({ hasText: "11-P-401" }).first().click();
-  await expect(page.getByRole("heading", { name: /11-P-401 · Line 4 main pump A/ })).toBeVisible();
+  await page.getByRole("option").filter({ hasText: "21B-P-401A" }).first().click();
+  await expect(page.getByRole("heading", { name: /21B-P-401A · Line 4 main pump A/ })).toBeVisible();
   await expect(page.getByLabel("What has happened before")).toBeVisible();
   await expect(page.getByRole("link", { name: /Part of Line 4 pump A unit/ })).toBeVisible();
   await page.screenshot({ path: `${dir}/3-equipment-page.png`, fullPage: true });
   await page.getByRole("link", { name: "Report a fault on this" }).click();
-  await expect(page.getByText("11-P-401 · Line 4 main pump A (pump 401)", { exact: true })).toBeVisible();
+  await expect(page.getByText("21B-P-401A · Line 4 main pump A (pump 401A)", { exact: true })).toBeVisible();
 });
 
 test("night mode for night shifts, kept on this device", async ({ page }) => {

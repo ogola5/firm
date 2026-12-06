@@ -1,16 +1,18 @@
 # Regions and escalation
 
-Illustrative model for the demonstration. Regions, stations and people are synthetic.
+Illustrative model for the demonstration. Station numbers and names are KPC's published ones; equipment, people and figures are synthetic.
 
 ## Regions
 
 Each maintenance section (Systems Automation, which now includes Instrumentation and Control; Electrical; Mechanical) works in three regions: **Western, Nairobi and Coast**. Each region has its own pump stations.
 
-| Demo station | Region |
+| Region | Stations |
 |---|---|
-| PS01 | Coast |
-| PS02, PS04 (Line 4) | Nairobi |
-| DEPOT01 | Western |
+| Coast | PS1 Mombasa (Changamwe), PS2 Samburu, PS3 Maungu, PS4 Manyani, PS5 Mtito Andei, PS6 Makindu, PS12 Moi Airport, PS14 Kipevu |
+| Nairobi | PS7 Sultan Hamud, PS8 Konza, PS9 Embakasi Aviation Depot, and Nairobi Terminal: PS10 Line 1 reception, PS10A Line 5 reception, PS11 shippers' pump station, PS11A Line 5 new tank farm, PS21A Line 2 to Western, PS21B Line 4 to Western |
+| Western | PS22 Ngema, PS23 Morendat, PS24 Soilo, PS25 Lanet, PS26 Sinendet, PS27 Eldoret Depot, PS28 Kisumu Depot |
+
+Tags follow `<station>-<TYPE>-<number>`, the first digit of the number being the line: `21B-P-401A` is Line 4 pump A at PS21B, `10-PT-101` a pressure transmitter on Line 1 at PS10. Most demonstration equipment is at Nairobi Terminal; a little is at PS1 Mombasa and PS27 Eldoret Depot so every region has some.
 
 **Who sees what:**
 

@@ -7,7 +7,7 @@ export type Chapter = { title: string; who: string; username: string; path: stri
 
 export const STORY: Chapter[] = [
   {
-    title: "Operations reports the fault", who: "Control room operator", username: "operations", path: "/report?equipment=11-P-401",
+    title: "Operations reports the fault", who: "Control room operator", username: "operations", path: "/report?equipment=21B-P-401A",
     notice: ["Mostly taps: the report writes itself from the answers.", "It says if this equipment failed before.",
       "Safety is one tap and goes to the top of every list."],
   },
@@ -20,7 +20,7 @@ export const STORY: Chapter[] = [
     notice: ["“Take this job”: the first to take it gets it. No waiting for the Chief Technician to allocate.", "Print the job card and go: no phone at the equipment."],
   },
   {
-    title: "Call someone in, and it is working again at once", who: "Principal Technician", username: "pt-mechanical", path: "/faults?mode=history&q=11-P-401",
+    title: "Call someone in, and it is working again at once", who: "Principal Technician", username: "pt-mechanical", path: "/faults?mode=history&q=21B-P-401A",
     notice: ["Need an electrician? “Call someone to help”: any section, credited with the job.", "“It's working again” puts it back in service straight away: no sign-off to wait for."],
   },
   {

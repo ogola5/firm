@@ -37,7 +37,7 @@ ACTION_TYPES: dict[str, str] = {
 DIFFERENCE_PERMANENCE = {"PERMANENT": "Permanent change", "TEMPORARY": "Temporary (to be put back)"}
 
 
-# Equipment types from the tag letters (11-MOV-601 -> MOV), in plain words.
+# Equipment types from the tag letters (11A-MOV-601 -> MOV), in plain words.
 TYPE_NAMES: dict[str, str] = {
     "MOV": "Motor-operated valves", "CV": "Check valves", "STR": "Strainers", "PUMP": "Pumps", "VFD": "Variable speed drives",
     "LT": "Level transmitters", "PT": "Pressure transmitters", "TT": "Temperature transmitters", "FT": "Flow meters",
@@ -48,7 +48,7 @@ TYPE_ALIASES = {"P": "PUMP"}
 
 
 def type_of(tag: str) -> str:
-    """Equipment type code from a tag, with aliases folded (11-P-501 and PUMP-101 are both PUMP)."""
+    """Equipment type code from a tag, with aliases folded (11-P-501 and 1-P-101A are both PUMP)."""
     from app.services.analytics.facts import equipment_type
 
     code = equipment_type(tag or "")

@@ -73,7 +73,7 @@ class FaultFacts:
 
 
 def equipment_type(tag: str) -> str:
-    """'11-MOV-601' -> 'MOV', 'PUMP-101' -> 'PUMP', 'LT-301' -> 'LT'."""
+    """'11A-MOV-601' -> 'MOV', '1-P-101A' -> 'PUMP', '27-LT-301' -> 'LT'."""
     parts = [part for part in re.split(r"[^A-Za-z0-9]+", tag.upper()) if part]
     letters = [part for part in parts if part.isalpha()]
     return letters[0] if letters else ""

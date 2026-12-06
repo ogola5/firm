@@ -120,9 +120,9 @@ def test_equipment_and_fault_reporting_permissions():
 
 def test_descriptive_asset_search_and_unknown_asset_confirmation():
     operations = auth_headers(login("operations"))
-    candidates = client.get("/api/v1/equipment?search=PUMP", headers=operations).json()
+    candidates = client.get("/api/v1/equipment?search=pump", headers=operations).json()
     assert candidates
-    assert any("PUMP" in item["tag"] for item in candidates)
+    assert any("-P-" in item["tag"] for item in candidates)  # KPC tags: 1-P-101A, 21B-P-401A
 
     report = client.post("/api/v1/faults", headers=operations, json={
         "reported_equipment_text": "11-TK-601 inlet valve is not opening",

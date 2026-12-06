@@ -17,7 +17,7 @@ test("a new fault rings Systems Automation's bell; opening it goes to the fault 
   const automationToken = await apiToken(request, "automation");
   await apiPost(request, automationToken, "/api/v1/notifications/read-all", {});
   const operations = await apiToken(request, "operations");
-  const valve = (await apiGet<Row[]>(request, operations, "/api/v1/equipment?search=11-MOV-602")).find((row) => row.tag === "11-MOV-602")!;
+  const valve = (await apiGet<Row[]>(request, operations, "/api/v1/equipment?search=11A-MOV-602")).find((row) => row.tag === "11A-MOV-602")!;
   const fault = await apiPost<{ id: string; reference: string }>(request, operations, "/api/v1/faults", {
     equipment_id: valve.id, symptom: "Won't open / close", operational_impact: "Running reduced: Working, but limited",
     send_to: "Systems Automation", // the operator thinks it is the control signal, not the valve

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-06 — Real station numbers and tags; Nairobi Terminal at the centre
+
+- **Stations** are KPC's own numbers and names: PS1 Mombasa to PS28 Kisumu Depot, by region (Coast, Nairobi, Western). Nairobi Terminal's areas are their own stations: PS10 Line 1 reception, PS10A Line 5 reception, PS11 shippers' pump station, PS11A Line 5 new tank farm, PS21A Line 2 to Western, PS21B Line 4 to Western.
+- **Tags** follow KPC's shape `<station>-<TYPE>-<number>`: the Line 4 pump unit is now `21B-P-401A` (with its drive, lube-oil panel, vibration monitor and RTU), the tank 601 equipment `11A-…-601`, booster pumps at Mombasa `1-P-101A/B`. Most demonstration equipment is at Nairobi Terminal; a little at PS1 Mombasa and PS27 Eldoret Depot so every region has some. Equipment, people and figures stay illustrative.
+- A system already present under an older id is skipped on start-up instead of stopping the server; a demo reset loads the renumbered data.
+
 ## 2026-12-10 — Parts and suppliers; easier to find your way
 
 - **Parts and suppliers** (see `PROCUREMENT.md`):

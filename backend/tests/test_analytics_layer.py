@@ -15,11 +15,11 @@ client = TestClient(app)
 NOW = datetime(2026, 11, 25, 12, 0, tzinfo=timezone.utc)
 
 
-def fact(fid: str, reported: datetime, *, equipment="EQ-1", tag="11-MOV-601", **extra) -> FaultFacts:
+def fact(fid: str, reported: datetime, *, equipment="EQ-1", tag="11A-MOV-601", **extra) -> FaultFacts:
     base = dict(
         id=fid, reference=f"REF-{fid}", equipment_id=equipment, equipment_tag=tag, equipment_name="Tank 601 inlet valve",
         equipment_type=equipment_type(tag) if equipment else "", category="Electrical", section="Electrical",
-        station="PS02", symptom="Won't open / close", description="", severity="High", status="ASSIGNED", reported_at=reported,
+        station="PS10", symptom="Won't open / close", description="", severity="High", status="ASSIGNED", reported_at=reported,
     )
     base.update(extra)
     return FaultFacts(**base)
@@ -80,7 +80,7 @@ def test_repeats_and_came_back_after_fix_follow_their_windows():
         fact("first", at(80), restored_at=at(80, 4)),        # >90 days after "old": not a repeat
         fact("again", at(60), restored_at=at(60, 4)),        # 20 days after "first": repeat; "first" came back
         fact("recent", at(10), restored_at=at(10, 4)),       # restored <30 days ago: unknown yet
-        fact("other", at(59), equipment="EQ-2", tag="11-LT-601"),
+        fact("other", at(59), equipment="EQ-2", tag="11A-LT-601"),
         fact("unidentified", at(58), equipment=None, tag="valve near tank"),
     ]
     link_history(facts, NOW)
@@ -116,7 +116,7 @@ def test_similar_faults_rank_same_equipment_first_and_explain_why():
     same = fact("same", at(30), description="valve fails to open", restored_at=at(30, 3),
                 attempts=[(at(30, 1), "FAILED", "Reset controller"), (at(30, 2), "SUCCESS", "Replaced terminal X1")])
     same_type = fact("type", at(20), equipment="EQ-9", tag="11-MOV-501", description="valve fails to open")
-    unrelated = fact("other", at(10), equipment="EQ-3", tag="PUMP-101", category="Mechanical", symptom="Leaking", description="seal leak")
+    unrelated = fact("other", at(10), equipment="EQ-3", tag="1-P-101A", category="Mechanical", symptom="Leaking", description="seal leak")
     later = fact("later", NOW + timedelta(days=1))
     results = similar_faults(target, [target, same, same_type, unrelated, later], NOW)
     assert [item["fault_id"] for item in results] == ["same", "type"]
@@ -131,12 +131,12 @@ def test_equipment_needing_attention_ranks_with_reasons():
     facts = [
         fact("a1", at(40), restored_at=at(40, 5)),
         fact("a2", at(20), restored_at=at(20, 5), attempts=[(at(20, 1), "FAILED", "reset")], causes=["Loose terminal"]),
-        fact("b1", at(15), equipment="EQ-2", tag="PUMP-101"),
+        fact("b1", at(15), equipment="EQ-2", tag="1-P-101A"),
     ]
     link_history(facts, NOW)
     period = period_from_days((NOW - timedelta(days=60)).date(), NOW.date())
     ranked = equipment_attention(facts, period)
-    assert ranked[0]["equipment_tag"] == "11-MOV-601"
+    assert ranked[0]["equipment_tag"] == "11A-MOV-601"
     assert "2 faults reported" in ranked[0]["reasons"]
     assert "1 repeat within 90 days" in ranked[0]["reasons"]
     assert "came back after a fix once" in ranked[0]["reasons"]

@@ -12,8 +12,8 @@ def headers(username: str) -> dict:
 
 
 def valve() -> dict:
-    rows = client.get("/api/v1/equipment?search=11-MOV-602", headers=headers("operations")).json()
-    return next(row for row in rows if row["tag"] == "11-MOV-602")
+    rows = client.get("/api/v1/equipment?search=11A-MOV-602", headers=headers("operations")).json()
+    return next(row for row in rows if row["tag"] == "11A-MOV-602")
 
 
 def test_a_safety_hazard_is_critical_kept_with_its_answers_and_first_in_the_queue():
@@ -21,7 +21,7 @@ def test_a_safety_hazard_is_critical_kept_with_its_answers_and_first_in_the_queu
     report = client.post("/api/v1/faults", headers=operations, json={
         "equipment_id": valve()["id"], "symptom": "Leaking", "severity": "Medium",
         "operational_impact": "Running reduced: Working, but limited",
-        "description": "11-MOV-602 · Tank 601 outlet valve: leaking.\nLeaking product; spraying or pooling.",
+        "description": "11A-MOV-602 · Tank 601 outlet valve: leaking.\nLeaking product; spraying or pooling.",
         "operating_conditions": "State now: Running. Already done: Told the shift supervisor",
         "safety_hazard": True, "callback": "ext 2231",
         "report_details": {"problem": "Leaking", "answers": {"what": "Product", "amount": "Spraying or pooling"}, "hazard": True},

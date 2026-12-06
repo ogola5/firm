@@ -18,7 +18,7 @@ async function reportOn(request: Parameters<typeof apiToken>[0], tag: string, sy
 }
 
 test("a fault shows its system and related equipment; the legacy system page holds how it connects and what changed", async ({ page, request }) => {
-  const fault = await reportOn(request, "11-P-401", "Won't start", "Pump 401 refuses to start, alarms will not reset");
+  const fault = await reportOn(request, "21B-P-401A", "Won't start", "Pump 401 refuses to start, alarms will not reset");
   await signIn(page, "automation");
   await page.goto(`/faults?mode=history&fault=${fault.id}`);
   await showTab(page, "What we know");
@@ -26,7 +26,7 @@ test("a fault shows its system and related equipment; the legacy system page hol
   await expect(related.getByRole("link", { name: "Line 4 pump A unit" })).toBeVisible();
   await expect(related.getByText("Legacy system")).toBeVisible();
   // What the equipment it works with has been doing (the pump's own history outranks these in "Similar earlier faults").
-  await expect(related.getByText(/· 11-(VFD|LOP|VMS|RTU)-401 ·/).first()).toBeVisible();
+  await expect(related.getByText(/· 21B-(VFD|LOP|VMS|RTU)-401A? ·/).first()).toBeVisible();
   await page.screenshot({ path: `${dir}/1-fault-related.png`, fullPage: true });
 
   await related.getByRole("link", { name: "Line 4 pump A unit" }).click();
@@ -43,7 +43,7 @@ test("a fault shows its system and related equipment; the legacy system page hol
 });
 
 test("similar faults are ranked on the device when there is no network", async ({ page, context, request }) => {
-  const fault = await reportOn(request, "11-VFD-401", "Stopped / tripped", "VFD hot trip again this afternoon");
+  const fault = await reportOn(request, "21B-VFD-401A", "Stopped / tripped", "VFD hot trip again this afternoon");
   await signIn(page, "automation");
   const controlled = await page.evaluate(async () => {
     if (!("serviceWorker" in navigator)) return false;

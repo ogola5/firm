@@ -39,7 +39,7 @@ test("Line 4 pump A will not start: report, anyone free takes it, write-up, conf
   await ops.getByRole("navigation", { name: "Quick" }).getByRole("link", { name: "Report", exact: true }).click();
   await ops.getByLabel("1. Which equipment?").fill("line 4 pump a");
   // The pump itself is the best match (not its lube-oil panel or drive).
-  await expect(ops.getByText("11-P-401 · Line 4 main pump A (pump 401)", { exact: true })).toBeVisible();
+  await expect(ops.getByText("21B-P-401A · Line 4 main pump A (pump 401A)", { exact: true })).toBeVisible();
   await ops.getByRole("button", { name: "Yes, this one" }).click();
   await ops.getByRole("group", { name: "Where did you see it" }).getByRole("button", { name: "On a site walk" }).click();
   await ops.getByRole("group", { name: "What is wrong" }).getByRole("button", { name: "Won't start" }).click();
@@ -70,7 +70,7 @@ test("Line 4 pump A will not start: report, anyone free takes it, write-up, conf
   await pt.screenshot({ path: `${dir}/3-pt-my-jobs.png`, fullPage: true });
   await showOtherBreakdowns(pt); // folded while the PT is already on another job
   await jobRow("New: nobody has taken it yet").getByRole("button", { name: "Take this job" }).click();
-  await expect(pt.getByText(/You have taken 11-P-401/)).toBeVisible();
+  await expect(pt.getByText(/You have taken 21B-P-401A/)).toBeVisible();
   await jobRow("To write up").getByRole("link", { name: "Write up visit" }).click();
   await pt.getByLabel("Arrived on site", { exact: true }).fill(hhmm(0));
   await pt.getByLabel("Back in service", { exact: true }).fill(hhmm(0));

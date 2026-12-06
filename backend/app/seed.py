@@ -17,37 +17,42 @@ from app.services.audit import add_event
 
 # (tag, name, aliases, station, location). Index % 4 gives the owning section:
 # 0 and 3 Systems Automation (it now includes Instrumentation and Control), 1 Mechanical, 2 Electrical.
+# Tags follow KPC's shape: <station>-<TYPE>-<number>, the first digit of the number being the line
+# (10-P-401A: station 10, line 4, pump 01, unit A). Most equipment is at Nairobi Terminal, whose areas are
+# separate station numbers: PS10 Line 1 reception, PS10A Line 5 reception, PS11 shippers' pump station,
+# PS11A the new Line 5 tank farm, PS21A Line 2 to Western, PS21B Line 4 to Western. A little is at PS1
+# Mombasa (Coast) and PS27 Eldoret Depot (Western) so every region has some. Equipment is illustrative.
 ILLUSTRATIVE_EQUIPMENT = [
-    ("11-PLC-101", "Tank farm control PLC", "plc tank farm controller", "PS02", "Control room"),
-    ("PUMP-101", "Booster pump A", "booster pump a p101", "PS01", "Pump house"),
-    ("VFD-101", "Booster pump A drive", "pump a vfd variable speed drive", "PS01", "MCC room"),
-    ("LT-301", "Tank 301 level transmitter", "t301 level gauge lt", "DEPOT01", "Tank farm"),
-    ("RTU-201", "Pump station 2 RTU", "rtu ps02 remote terminal unit telemetry", "PS02", "Telemetry room"),
-    ("11-STR-601", "Tank 601 inlet strainer", "strainer filter t601 inlet", "PS02", "Tank farm"),
-    ("10A-MOV-201", "Tank 201 inlet valve", "t201 inlet mov motorised valve actuator", "PS01", "Tank farm"),
-    ("PT-102", "Booster pump A discharge pressure", "pressure transmitter pump a discharge pt", "PS01", "Pump house"),
-    ("11-FC-101", "Metering flow computer", "flow computer metering skid", "PS02", "Metering skid"),
-    ("PUMP-102", "Booster pump B", "booster pump b p102", "PS01", "Pump house"),
-    ("VFD-102", "Booster pump B drive", "pump b vfd variable speed drive", "PS01", "MCC room"),
-    ("FT-101", "Line 1 flow meter", "flowmeter ft line 1 meter", "PS01", "Metering skid"),
-    ("11-RAD-201", "Pump station 2 telemetry radio", "radio link telemetry ps02", "PS02", "Telemetry room"),
-    ("11-P-601", "Tank 601 transfer pump", "transfer pump t601", "PS02", "Tank farm"),
-    ("11-MOV-601", "Tank 601 inlet valve", "t601 inlet mov motorised valve actuator", "PS02", "Tank farm"),
-    ("11-LT-601", "Tank 601 level transmitter", "t601 level gauge lt", "PS02", "Tank farm"),
-    ("11-PLC-201", "Pump station 2 control PLC", "plc ps02 station controller", "PS02", "Control room"),
-    ("11-STR-501", "Tank 501 inlet strainer", "strainer filter t501 inlet", "PS02", "Tank farm"),
-    ("11-MOV-501", "Tank 501 inlet valve", "t501 inlet mov motorised valve actuator", "PS02", "Tank farm"),
-    ("11-LT-501", "Tank 501 level transmitter", "t501 level gauge lt", "PS02", "Tank farm"),
-    ("11-HMI-01", "Control room SCADA workstation 1", "scada hmi workstation screen", "PS02", "Control room"),
-    ("11-P-501", "Tank 501 transfer pump", "transfer pump t501", "PS02", "Tank farm"),
-    ("TX-201", "Pump station 2 transformer", "transformer tx station supply", "PS02", "Substation"),
-    ("11-TT-601", "Tank 601 temperature transmitter", "t601 temperature tt", "PS02", "Tank farm"),
-    ("PLC-101", "Depot loading PLC", "plc loading gantry depot", "DEPOT01", "Loading gantry"),
-    ("11-CV-301", "Line 3 check valve", "non return valve nrv line 3", "PS01", "Manifold"),
-    ("11-MOV-602", "Tank 601 outlet valve", "t601 outlet mov motorised valve actuator", "PS02", "Tank farm"),
-    ("11-PT-601", "Tank 601 outlet pressure transmitter", "t601 outlet pressure pt", "PS02", "Tank farm"),
-    ("11-RTU-301", "Depot RTU", "rtu depot remote terminal unit telemetry", "DEPOT01", "Telemetry room"),
-    ("11-AC-01", "Instrument air compressor", "air compressor instrument air", "PS02", "Utility room"),
+    ("11A-PLC-501", "Line 5 tank farm control PLC", "plc tank farm controller line 5 new tank farm", "PS11A", "Nairobi Terminal, Line 5 tank farm control room"),
+    ("1-P-101A", "Booster pump A", "booster pump a p101 p101a", "PS1", "Mombasa, pump house"),
+    ("1-VFD-101A", "Booster pump A drive", "pump a vfd variable speed drive", "PS1", "Mombasa, MCC room"),
+    ("27-LT-301", "Tank 301 level transmitter", "t301 level gauge lt", "PS27", "Eldoret Depot, tank farm"),
+    ("10A-RTU-501", "Line 5 reception RTU", "rtu line 5 reception remote terminal unit telemetry ps10a", "PS10A", "Nairobi Terminal, Line 5 reception telemetry room"),
+    ("11A-STR-601", "Tank 601 inlet strainer", "strainer filter t601 inlet", "PS11A", "Nairobi Terminal, Line 5 tank farm"),
+    ("1-MOV-201", "Tank 201 inlet valve", "t201 inlet mov motorised valve actuator", "PS1", "Mombasa, tank farm"),
+    ("1-PT-101A", "Booster pump A discharge pressure", "pressure transmitter pump a discharge pt", "PS1", "Mombasa, pump house"),
+    ("10-FC-101", "Line 1 reception flow computer", "flow computer metering skid line 1 reception", "PS10", "Nairobi Terminal, Line 1 reception metering skid"),
+    ("1-P-101B", "Booster pump B", "booster pump b p102 p101b", "PS1", "Mombasa, pump house"),
+    ("1-VFD-101B", "Booster pump B drive", "pump b vfd variable speed drive", "PS1", "Mombasa, MCC room"),
+    ("1-FT-101", "Line 1 flow meter", "flowmeter ft line 1 meter", "PS1", "Mombasa, metering skid"),
+    ("10A-RAD-501", "Line 5 reception telemetry radio", "radio link telemetry line 5 reception", "PS10A", "Nairobi Terminal, Line 5 reception telemetry room"),
+    ("11A-P-601", "Tank 601 transfer pump", "transfer pump t601", "PS11A", "Nairobi Terminal, Line 5 tank farm"),
+    ("11A-MOV-601", "Tank 601 inlet valve", "t601 inlet mov motorised valve actuator", "PS11A", "Nairobi Terminal, Line 5 tank farm"),
+    ("11A-LT-601", "Tank 601 level transmitter", "t601 level gauge lt", "PS11A", "Nairobi Terminal, Line 5 tank farm"),
+    ("21A-PLC-201", "Line 2 pump station control PLC", "plc line 2 station controller western", "PS21A", "Nairobi Terminal, Line 2 pump station control room"),
+    ("11-STR-501", "Tank 501 inlet strainer", "strainer filter t501 inlet", "PS11", "Nairobi Terminal, shippers' pump station"),
+    ("11-MOV-501", "Tank 501 inlet valve", "t501 inlet mov motorised valve actuator", "PS11", "Nairobi Terminal, shippers' pump station"),
+    ("11-LT-501", "Tank 501 level transmitter", "t501 level gauge lt", "PS11", "Nairobi Terminal, shippers' pump station"),
+    ("10-HMI-01", "Terminal SCADA workstation 1", "scada hmi workstation screen control room", "PS10", "Nairobi Terminal, control room"),
+    ("11-P-501", "Tank 501 transfer pump", "transfer pump t501 shippers", "PS11", "Nairobi Terminal, shippers' pump station"),
+    ("21A-TX-201", "Line 2 pump station transformer", "transformer tx station supply line 2", "PS21A", "Nairobi Terminal, Line 2 substation"),
+    ("11A-TT-601", "Tank 601 temperature transmitter", "t601 temperature tt", "PS11A", "Nairobi Terminal, Line 5 tank farm"),
+    ("27-PLC-101", "Depot loading PLC", "plc loading gantry depot", "PS27", "Eldoret Depot, loading gantry"),
+    ("1-CV-101", "Line 1 check valve", "non return valve nrv line 1", "PS1", "Mombasa, manifold"),
+    ("11A-MOV-602", "Tank 601 outlet valve", "t601 outlet mov motorised valve actuator", "PS11A", "Nairobi Terminal, Line 5 tank farm"),
+    ("11A-PT-601", "Tank 601 outlet pressure transmitter", "t601 outlet pressure pt", "PS11A", "Nairobi Terminal, Line 5 tank farm"),
+    ("27-RTU-301", "Depot RTU", "rtu depot remote terminal unit telemetry", "PS27", "Eldoret Depot, telemetry room"),
+    ("10-AC-01", "Instrument air compressor", "air compressor instrument air", "PS10", "Nairobi Terminal, utility room"),
 ]
 
 
@@ -527,16 +532,16 @@ def _seed_database():
 # Equipment added after the first demo data load; created on any database that lacks it (also on Render).
 # (tag, name, aliases, station, location, section, category, criticality). Illustrative only.
 EXTRA_EQUIPMENT = [
-    ("11-P-401", "Line 4 main pump A (pump 401)", "line 4 pump a line4 pump a pump 401 main pump line 4 p401", "PS04",
-     "Line 4 pump house", "Mechanical", "Mechanical", "Critical"),
-    ("11-VFD-401", "Line 4 pump A variable speed drive", "line 4 pump a vfd drive panel 4 p401 vfd", "PS04",
-     "Line 4 MCC room, panel 4", "Electrical", "Electrical", "High"),
-    ("11-LOP-401", "Line 4 pump A lube oil pumps panel", "lop panel line 4 lube oil pumps lop pump 401 panel 4", "PS04",
-     "Line 4 MCC room", "Electrical", "Electrical", "High"),
-    ("11-VMS-401", "Line 4 pump A vibration monitor (Bentley Nevada)", "bentley nevada bn hmi vibration monitor pump 401 line 4", "PS04",
-     "Line 4 control room", "Systems Automation", "Automation", "High"),
-    ("11-RTU-401", "Line 4 station RTU and local workstation", "line 4 workstation local scada station 4 rtu", "PS04",
-     "Line 4 control room", "Systems Automation", "Automation", "High"),
+    ("21B-P-401A", "Line 4 main pump A (pump 401A)", "line 4 pump a line4 pump a pump 401 401a main pump line 4 p401 western", "PS21B",
+     "Nairobi Terminal, Line 4 pump house", "Mechanical", "Mechanical", "Critical"),
+    ("21B-VFD-401A", "Line 4 pump A variable speed drive", "line 4 pump a vfd drive panel 4 p401 vfd", "PS21B",
+     "Nairobi Terminal, Line 4 MCC room, panel 4", "Electrical", "Electrical", "High"),
+    ("21B-LOP-401A", "Line 4 pump A lube oil pumps panel", "lop panel line 4 lube oil pumps lop pump 401 panel 4", "PS21B",
+     "Nairobi Terminal, Line 4 MCC room", "Electrical", "Electrical", "High"),
+    ("21B-VMS-401A", "Line 4 pump A vibration monitor (Bentley Nevada)", "bentley nevada bn hmi vibration monitor pump 401 line 4", "PS21B",
+     "Nairobi Terminal, Line 4 control room", "Systems Automation", "Automation", "High"),
+    ("21B-RTU-401", "Line 4 station RTU and local workstation", "line 4 workstation local scada station 4 rtu", "PS21B",
+     "Nairobi Terminal, Line 4 control room", "Systems Automation", "Automation", "High"),
 ]
 
 
@@ -566,20 +571,20 @@ def seed_knowledge_capture(db) -> None:
 
     # Placeholder drawing register: paper drawings awaiting KPC's digitisation.
     drawings = [
-        ("ILL-PS02-E-0412", "Tank 601 inlet valve: actuator control wiring", "C", "Electrical", ["11-MOV-601"]),
-        ("ILL-PS02-E-0413", "Tank 601 outlet valve: actuator control wiring", "B", "Electrical", ["11-MOV-602"]),
-        ("ILL-PS02-E-0388", "Tank 501 inlet valve: actuator control wiring", "D", "Electrical", ["11-MOV-501"]),
-        ("ILL-PS02-C-0101", "Pump station 2 RTU: I/O and communications", "F", "Control", ["RTU-201", "11-RAD-201"]),
-        ("ILL-PS02-C-0102", "Pump station 2 PLC: panel layout and I/O", "E", "Control", ["11-PLC-201"]),
-        ("ILL-PS02-I-0207", "Tank 501 instruments: loop diagrams", "B", "Systems Automation", ["11-LT-501"]),
-        ("ILL-PS02-I-0208", "Tank 601 instruments: loop diagrams", "C", "Systems Automation", ["11-LT-601", "11-TT-601", "11-PT-601"]),
-        ("ILL-PS02-M-0310", "Tank 501 transfer pump: general arrangement", "A", "Mechanical", ["11-P-501"]),
-        ("ILL-PS01-E-0120", "Booster pumps: drive power and control", "G", "Electrical", ["VFD-101", "VFD-102"]),
-        ("ILL-PS01-I-0150", "Line 1 metering: instrument loops", "D", "Systems Automation", ["FT-101", "PT-102"]),
-        ("ILL-PS02-E-0001", "Pump station 2: single-line diagram", "H", "Electrical", ["TX-201"]),
+        ("ILL-PS11A-E-0412", "Tank 601 inlet valve: actuator control wiring", "C", "Electrical", ["11A-MOV-601"]),
+        ("ILL-PS11A-E-0413", "Tank 601 outlet valve: actuator control wiring", "B", "Electrical", ["11A-MOV-602"]),
+        ("ILL-PS11-E-0388", "Tank 501 inlet valve: actuator control wiring", "D", "Electrical", ["11-MOV-501"]),
+        ("ILL-PS10A-C-0101", "Line 5 reception RTU: I/O and communications", "F", "Control", ["10A-RTU-501", "10A-RAD-501"]),
+        ("ILL-PS21A-C-0102", "Line 2 pump station PLC: panel layout and I/O", "E", "Control", ["21A-PLC-201"]),
+        ("ILL-PS11-I-0207", "Tank 501 instruments: loop diagrams", "B", "Systems Automation", ["11-LT-501"]),
+        ("ILL-PS11A-I-0208", "Tank 601 instruments: loop diagrams", "C", "Systems Automation", ["11A-LT-601", "11A-TT-601", "11A-PT-601"]),
+        ("ILL-PS11-M-0310", "Tank 501 transfer pump: general arrangement", "A", "Mechanical", ["11-P-501"]),
+        ("ILL-PS1-E-0120", "Booster pumps: drive power and control", "G", "Electrical", ["1-VFD-101A", "1-VFD-101B"]),
+        ("ILL-PS1-I-0150", "Line 1 metering: instrument loops", "D", "Systems Automation", ["1-FT-101", "1-PT-101A"]),
+        ("ILL-PS21A-E-0001", "Line 2 pump station: single-line diagram", "H", "Electrical", ["21A-TX-201"]),
     ]
     if settings.sample_seed:
-        drawings = [item for item in drawings if item[0] in ("ILL-PS02-E-0412", "ILL-PS02-C-0101")]
+        drawings = [item for item in drawings if item[0] in ("ILL-PS11A-E-0412", "ILL-PS10A-C-0101")]
     numbers = {}
     for number, title, revision, discipline, tags in drawings:
         drawing = Drawing(id=f"DWG-{number}", number=number, title=title, revision=revision, discipline=discipline,
@@ -593,14 +598,14 @@ def seed_knowledge_capture(db) -> None:
     db.flush()
 
     differences = [
-        ("11-MOV-601", "ILL-PS02-E-0412", "Close limit switch is wired to terminal X5; the drawing shows X3 (changed when the actuator was replaced).",
+        ("11A-MOV-601", "ILL-PS11A-E-0412", "Close limit switch is wired to terminal X5; the drawing shows X3 (changed when the actuator was replaced).",
          "PERMANENT", "VERIFIED", 40),
-        ("11-P-501", "ILL-PS02-M-0310", "Temporary bypass link fitted on the low-flow trip after the switch failed; to be removed when the new switch arrives.",
+        ("11-P-501", "ILL-PS11-M-0310", "Temporary bypass link fitted on the low-flow trip after the switch failed; to be removed when the new switch arrives.",
          "TEMPORARY", "VERIFIED", 20),
-        ("RTU-201", "ILL-PS02-C-0101", "Radio link moved to spare serial port COM3; the drawing shows COM1.", "PERMANENT", "REPORTED", 6),
+        ("10A-RTU-501", "ILL-PS10A-C-0101", "Radio link moved to spare serial port COM3; the drawing shows COM1.", "PERMANENT", "REPORTED", 6),
     ]
     if settings.sample_seed:
-        differences = [item for item in differences if item[0] == "RTU-201"]  # one waiting to be verified
+        differences = [item for item in differences if item[0] == "10A-RTU-501"]  # one waiting to be verified
     for index, (tag, number, text, permanence, status, days_ago) in enumerate(differences):
         equipment = by_tag.get(tag)
         if not equipment:
@@ -615,7 +620,7 @@ def seed_knowledge_capture(db) -> None:
         ))
 
     # An approved expert session from an experienced colleague, written up by a junior colleague.
-    rtu = by_tag.get("RTU-201")
+    rtu = by_tag.get("10A-RTU-501")
     if rtu:
         slug = _slug(rtu.section)
         expert = "USER-pt-systems-automation" if rtu.section == "Systems Automation" else f"USER-senior-engineer-{slug}"

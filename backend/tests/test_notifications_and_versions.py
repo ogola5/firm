@@ -32,9 +32,9 @@ def test_demo_history_does_not_fill_anyones_bell():
 def test_a_new_fault_reaches_its_section_and_a_safety_one_systems_automation_and_the_chief_technician_too():
     operations = headers("operations")
     ordinary = client.post("/api/v1/faults", headers=operations, json={
-        "equipment_id": asset("11-MOV-602")["id"], "symptom": "Won't open / close", "operational_impact": "No effect yet: Needs attention, not urgent",
+        "equipment_id": asset("11A-MOV-602")["id"], "symptom": "Won't open / close", "operational_impact": "No effect yet: Needs attention, not urgent",
     }).json()
-    section = asset("11-MOV-602")["section"].lower().replace(" ", "-")
+    section = asset("11A-MOV-602")["section"].lower().replace(" ", "-")
     # Straight to the section that looks after it (no Systems Automation step), technicians and their Chief Technician.
     for username in (f"st-{section}", f"ct-{section}"):
         assert any(ordinary["reference"] in title and title.startswith("New fault") for title in titles(username)), username
@@ -42,7 +42,7 @@ def test_a_new_fault_reaches_its_section_and_a_safety_one_systems_automation_and
     assert not any(ordinary["reference"] in title for title in titles("operations"))  # never told about your own action
 
     hazard = client.post("/api/v1/faults", headers=operations, json={
-        "equipment_id": asset("11-MOV-602")["id"], "symptom": "Leaking", "operational_impact": "Running reduced: Working, but limited",
+        "equipment_id": asset("11A-MOV-602")["id"], "symptom": "Leaking", "operational_impact": "Running reduced: Working, but limited",
         "safety_hazard": True,
     }).json()
     for username in ("automation", f"ct-{section}"):

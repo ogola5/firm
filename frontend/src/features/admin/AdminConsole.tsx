@@ -213,7 +213,7 @@ function OrganisationTab() {
 }
 
 const BLANK = { tag: "", name: "", section: "Mechanical", station: "", region: "", location: "", category: "", criticality: "Medium", aliases: "" };
-const TEMPLATE = "tag,name,section,station,region,location,criticality,aliases\nDEMO-P-901,Demo transfer pump,Mechanical,PS02,,Tank farm,High,transfer pump demo";
+const TEMPLATE = "tag,name,section,station,region,location,criticality,aliases\nDEMO-P-901,Demo transfer pump,Mechanical,PS10,,Tank farm,High,transfer pump demo";
 
 function EquipmentForm({ editing, onDone }: { editing: Equipment | null; onDone: () => void }) {
   const queryClient = useQueryClient();
@@ -235,12 +235,12 @@ function EquipmentForm({ editing, onDone }: { editing: Equipment | null; onDone:
       onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
       <h3 className="m-0">{editing ? `Edit ${editing.tag}` : "Add equipment"}</h3>
       <div className="grid gap-3 md:grid-cols-3">
-        <Field label="Tag"><Input required value={values.tag} onChange={set("tag")} placeholder="e.g. 11-P-901" /></Field>
+        <Field label="Tag"><Input required value={values.tag} onChange={set("tag")} placeholder="e.g. 10-P-901A" /></Field>
         <Field label="Name"><Input required value={values.name} onChange={set("name")} placeholder="What people call it" /></Field>
         <Field label="Section that looks after it">
           <NativeSelect value={values.section} onChange={set("section")}>{SECTIONS.map((item) => <option key={item}>{item}</option>)}</NativeSelect>
         </Field>
-        <Field label="Station"><Input required value={values.station} onChange={set("station")} placeholder="PS02" /></Field>
+        <Field label="Station"><Input required value={values.station} onChange={set("station")} placeholder="PS10" /></Field>
         <Field label="Region" hint="Leave empty for a known station">
           <NativeSelect value={values.region} onChange={set("region")}><option value="">From the station</option>{REGIONS.map((item) => <option key={item}>{item}</option>)}</NativeSelect>
         </Field>

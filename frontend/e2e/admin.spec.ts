@@ -45,7 +45,7 @@ test("the developer checks health, changes a rule, adds equipment and views as a
   const form = page.getByRole("form", { name: "Add equipment" });
   await form.getByLabel("Tag", { exact: true }).fill(tag);
   await form.getByLabel("Name", { exact: true }).fill("Demo booster pump for the board");
-  await form.getByLabel("Station", { exact: true }).fill("PS02");
+  await form.getByLabel("Station", { exact: true }).fill("PS10");
   await form.getByRole("button", { name: "Add" }).click();
   await expect(page.getByText(`${tag} added. Operations can report on it now.`)).toBeVisible();
   await page.getByLabel("Search the register").fill(tag);

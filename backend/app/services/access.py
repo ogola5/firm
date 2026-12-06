@@ -9,8 +9,22 @@ from app.models import Equipment, Fault, FaultAssignment, User
 # Instrumentation and Control is now part of Systems Automation (migration 0013 moved its records).
 SECTIONS = ("Systems Automation", "Electrical", "Mechanical")
 REGIONS = ("Western", "Nairobi", "Coast")
-# Illustrative: the region each demonstration pump station belongs to.
-STATION_REGIONS = {"PS01": "Coast", "PS02": "Nairobi", "PS04": "Nairobi", "DEPOT01": "Western"}
+# KPC's stations (from its published list of pump stations) and Nairobi Terminal's areas, each its own number.
+STATION_NAMES = {
+    "PS1": "Mombasa (Changamwe)", "PS2": "Samburu", "PS3": "Maungu", "PS4": "Manyani", "PS5": "Mtito Andei",
+    "PS6": "Makindu", "PS12": "Moi Airport, Mombasa", "PS14": "Kipevu",
+    "PS7": "Sultan Hamud", "PS8": "Konza", "PS9": "Embakasi Aviation Depot",
+    "PS10": "Nairobi Terminal: Line 1 reception", "PS10A": "Nairobi Terminal: Line 5 reception",
+    "PS11": "Nairobi Terminal: shippers' pump station", "PS11A": "Nairobi Terminal: Line 5 new tank farm",
+    "PS21A": "Nairobi Terminal: Line 2 to Western", "PS21B": "Nairobi Terminal: Line 4 to Western",
+    "PS22": "Ngema", "PS23": "Morendat", "PS24": "Soilo", "PS25": "Lanet (Nakuru)", "PS26": "Sinendet",
+    "PS27": "Eldoret Depot", "PS28": "Kisumu Depot",
+}
+STATION_REGIONS = {
+    **{code: "Coast" for code in ("PS1", "PS2", "PS3", "PS4", "PS5", "PS6", "PS12", "PS14")},
+    **{code: "Nairobi" for code in ("PS7", "PS8", "PS9", "PS10", "PS10A", "PS11", "PS11A", "PS21A", "PS21B")},
+    **{code: "Western" for code in ("PS22", "PS23", "PS24", "PS25", "PS26", "PS27", "PS28")},
+}
 # Staff who work in one region of their section. The Chief Engineer covers the whole section.
 REGIONAL_ROLES = ("technician_st", "technician_pt", "technician_ct", "assistant_engineer", "engineer", "senior_engineer")
 

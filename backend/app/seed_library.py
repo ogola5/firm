@@ -23,7 +23,7 @@ SAFE_ISOLATION = "Work under a permit. Isolate and lock off before opening any p
 # type, tag, knowledge owner, cases (oldest first), procedures, reuses.
 LIBRARY: list[dict] = [
     {
-        "type": "PUMP", "tag": "11-P-401", "owner": "senior-engineer-mechanical",
+        "type": "PUMP", "tag": "21B-P-401A", "owner": "senior-engineer-mechanical",
         "cases": [
             {"days": 400, "symptom": "Won't start", "by": "pt-mechanical",
              "description": "Line 4 pump A would not start from the local panel. Alarms would not reset and the start command was refused.",
@@ -52,7 +52,7 @@ LIBRARY: list[dict] = [
         "reuses": [{"procedure": 0, "case": 1, "by": "st-mechanical", "outcome": "SUCCESS"}],
     },
     {
-        "type": "MOV", "tag": "11-MOV-601", "owner": "ct-electrical",
+        "type": "MOV", "tag": "11A-MOV-601", "owner": "ct-electrical",
         "cases": [
             {"days": 640, "symptom": "Won't open / close", "by": "pt-electrical",
              "description": "Tank 601 inlet valve did not open from SCADA; local open worked.",
@@ -75,7 +75,7 @@ LIBRARY: list[dict] = [
         "reuses": [],
     },
     {
-        "type": "LT", "tag": "11-LT-601", "owner": "ct-systems-automation",
+        "type": "LT", "tag": "11A-LT-601", "owner": "ct-systems-automation",
         "cases": [
             {"days": 330, "symptom": "Wrong or no reading", "by": "pt-systems-automation",
              "description": "Tank 601 level reading jumped about overnight; dip showed the tank steady.",
@@ -129,7 +129,7 @@ LIBRARY: list[dict] = [
         "reuses": [{"procedure": 0, "case": 1, "by": "pt-mechanical", "outcome": "SUCCESS"}],
     },
     {
-        "type": "RTU", "tag": "11-RTU-401", "owner": "ct-systems-automation",
+        "type": "RTU", "tag": "21B-RTU-401", "owner": "ct-systems-automation",
         "cases": [
             {"days": 300, "symptom": "Communication lost", "by": "pt-systems-automation",
              "description": "Line 4 station dropped off SCADA; local workstation still running.",
@@ -146,7 +146,7 @@ LIBRARY: list[dict] = [
         "reuses": [],
     },
     {
-        "type": "VFD", "tag": "11-VFD-401", "owner": "senior-engineer-electrical",
+        "type": "VFD", "tag": "21B-VFD-401A", "owner": "senior-engineer-electrical",
         "cases": [
             {"days": 180, "symptom": "Stopped / tripped", "by": "pt-electrical",
              "description": "Line 4 drive tripped on overtemperature during the afternoon.",

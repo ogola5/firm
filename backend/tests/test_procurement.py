@@ -32,7 +32,7 @@ def test_procurement_officer_has_a_home_and_the_right_abilities():
 
 def test_a_replacement_from_request_to_fitting_keeps_every_step_and_updates_the_equipment():
     tech = headers("st-electrical")
-    equipment_id = "EQ-023"  # TX-201: Electrical, pump station 2 (Nairobi), like this technician
+    equipment_id = "EQ-023"  # 21A-TX-201: Electrical, Line 2 pump station, Nairobi Terminal, like this technician
     asked = client.post("/api/v1/procurement/replacements", headers=tech, json={
         "equipment_id": equipment_id, "item": "Drive (complete unit)", "whole_unit": True, "reason": "Power stage failed"})
     assert asked.status_code == 200, asked.text
@@ -78,8 +78,8 @@ def test_a_replacement_from_request_to_fitting_keeps_every_step_and_updates_the_
 
 def test_a_chief_technician_asking_approves_at_once_and_a_fault_page_lists_its_parts():
     ct = headers("ct-mechanical")
-    faults = client.get("/api/v1/faults?mode=history&search=11-P-401", headers=ct)
-    equipment_id = "EQ-11-P-401"
+    faults = client.get("/api/v1/faults?mode=history&search=21B-P-401A", headers=ct)
+    equipment_id = "EQ-21B-P-401A"
     item = client.post("/api/v1/procurement/replacements", headers=ct, json={
         "equipment_id": equipment_id, "item": "Mechanical seal kit", "quantity": 2}).json()
     assert item["status"] == "APPROVED"

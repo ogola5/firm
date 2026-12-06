@@ -18,10 +18,10 @@ test("a technician sees what is likely to fail, with reasons and how often the l
 
 test("a chief verifies a drawing difference; it reaches the job card and earns the reporter points", async ({ page, request }) => {
   const technician = await apiToken(request, "st-electrical");
-  const equipment = (await apiGet<Row[]>(request, technician, "/api/v1/equipment?search=11-MOV-602")).find((row) => row.tag === "11-MOV-602")!;
+  const equipment = (await apiGet<Row[]>(request, technician, "/api/v1/equipment?search=11A-MOV-602")).find((row) => row.tag === "11A-MOV-602")!;
   const description = `Open limit switch moved to terminal X${Date.now() % 90 + 10}; drawing shows X2`;
   await apiPost(request, technician, `/api/v1/equipment/${equipment.id}/drawing-differences`, {
-    description, drawing_number: "ILL-PS02-E-0413", permanence: "PERMANENT",
+    description, drawing_number: "ILL-PS11A-E-0413", permanence: "PERMANENT",
   });
 
   await signIn(page, "ct-electrical");

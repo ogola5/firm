@@ -36,11 +36,11 @@ def timeline(fault_id: str, username: str = "operations") -> list[dict]:
 
 
 def test_operations_sends_it_straight_to_mechanical_or_electrical():
-    strainer = asset("11-STR-601")  # looked after by Mechanical
+    strainer = asset("11A-STR-601")  # looked after by Mechanical
     assert strainer["section"] == "Mechanical"
-    direct = report("11-STR-601")
+    direct = report("11A-STR-601")
     assert direct["assigned_section"] == "Mechanical"
-    chosen = report("11-STR-601", send_to="Electrical")  # the reporter knows better: it is the heater supply
+    chosen = report("11A-STR-601", send_to="Electrical")  # the reporter knows better: it is the heater supply
     assert chosen["assigned_section"] == "Electrical"
     assigned = [item for item in timeline(chosen["id"]) if item["event_type"] == "FAULT_ASSIGNED"]
     assert '"routing_strategy": "REPORTER_CHOSE"' in assigned[0]["payload"]
@@ -51,7 +51,7 @@ def test_operations_sends_it_straight_to_mechanical_or_electrical():
 
 
 def test_anyone_free_in_another_section_can_take_it_and_their_chief_is_told():
-    fault = report("11-STR-601")  # Mechanical
+    fault = report("11A-STR-601")  # Mechanical
     electrical = headers("st-electrical")
     jobs = client.get("/api/v1/me/jobs", headers=electrical).json()
     listed = next(item for item in jobs["available"] if item["fault_id"] == fault["id"])
@@ -72,7 +72,7 @@ def test_anyone_free_in_another_section_can_take_it_and_their_chief_is_told():
 
 
 def test_call_someone_in_to_help_and_the_fix_counts_at_once():
-    fault = report("11-MOV-601")
+    fault = report("11A-MOV-601")
     lead = headers("pt-electrical")
     assert client.post(f"/api/v1/faults/{fault['id']}/action?action=acknowledge", headers=lead).status_code == 200
 
@@ -166,7 +166,7 @@ def test_whoever_takes_an_unidentified_fault_confirms_the_equipment():
     assert created["assigned_section"] == "Mechanical"
     mechanic = headers("st-mechanical")
     assert client.post(f"/api/v1/faults/{created['id']}/action?action=acknowledge", headers=mechanic).status_code == 409
-    pump = asset("11-P-601")
+    pump = asset("11A-P-601")
     confirmed = client.post(f"/api/v1/faults/{created['id']}/triage", headers=mechanic, json={
         "assigned_section": "Mechanical", "confirmed_equipment_id": pump["id"], "triage_comment": "It is the transfer pump",
     })

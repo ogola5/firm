@@ -57,7 +57,7 @@ def test_follow_up_answers_are_queryable_and_show_what_usually_fixed_it():
 
 def test_new_reports_store_clean_structured_answers():
     operations = headers("operations")
-    valve = next(row for row in client.get("/api/v1/equipment?search=11-MOV-602", headers=operations).json() if row["tag"] == "11-MOV-602")
+    valve = next(row for row in client.get("/api/v1/equipment?search=11A-MOV-602", headers=operations).json() if row["tag"] == "11A-MOV-602")
     report = client.post("/api/v1/faults", headers=operations, json={
         "equipment_id": valve["id"], "symptom": "Won't open / close", "operational_impact": "Running reduced: Working, but limited",
         "report_details": {"problem": "Won't open / close", "answers": {"from": "From SCADA", "position": "Stuck part-way", "junk": {"nested": 1}}},

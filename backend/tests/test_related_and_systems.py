@@ -32,23 +32,23 @@ def similar(fault_id: str, username: str = "automation") -> list[dict]:
 
 
 def test_similar_faults_understand_shorthand_and_word_forms():
-    rows = similar(report("11-VFD-401", "Stopped / tripped", "VFD hot trip again this afternoon"))
+    rows = similar(report("21B-VFD-401A", "Stopped / tripped", "VFD hot trip again this afternoon"))
     drive = [row for row in rows if "overtemperature" in row["symptom"].lower() or any("overtemperature" in cause.lower() or "fan" in cause.lower() for cause in row["causes"])]
     assert drive, "the drive that tripped on overtemperature should be found from 'VFD hot trip'"
     assert any(reason in ("Same problem described", "Similar problem description") for reason in drive[0]["reasons"])
 
 
 def test_related_equipment_counts_and_shows_on_the_fault():
-    fault_id = report("11-P-401", "Won't start", "Pump 401 refuses to start from the panel")
+    fault_id = report("21B-P-401A", "Won't start", "Pump 401 refuses to start from the panel")
     related = [row for row in similar(fault_id) if any(reason.startswith("Related equipment") for reason in row["reasons"])]
     assert related and "Line 4 pump A unit" in next(reason for reason in related[0]["reasons"] if reason.startswith("Related"))
     context = client.get(f"/api/v1/faults/{fault_id}/context", headers=headers("automation")).json()
     assert context["system"]["name"] == "Line 4 pump A unit" and context["system"]["legacy"] is True
-    assert context["related_faults"] and all(row["equipment_tag"] != "11-P-401" for row in context["related_faults"])
+    assert context["related_faults"] and all(row["equipment_tag"] != "21B-P-401A" for row in context["related_faults"])
 
 
 def test_pump_tags_with_different_letters_are_the_same_type():
-    rows = similar(report("PUMP-101", "Leaking", "Product dripping from the pump seal"))
+    rows = similar(report("1-P-101A", "Leaking", "Product dripping from the pump seal"))
     assert any(reason == "Same type of equipment (PUMP)" for row in rows for reason in row["reasons"])
 
 
@@ -57,7 +57,7 @@ def test_the_offline_case_index_carries_the_same_rules_and_respects_scope():
     assert index["weights"] == [0.4, 0.25, 0.2, 0.15] and index["related_equipment"] == 0.6
     assert "drive" in index["vocabulary"]["synonyms"]["vfd"]
     sections = {case["equipment_tag"] for case in index["cases"]}
-    assert "11-P-401" in sections and "11-VFD-401" not in sections  # Mechanical only (the drive is Electrical)
+    assert "21B-P-401A" in sections and "21B-VFD-401A" not in sections  # Mechanical only (the drive is Electrical)
     assert client.get("/api/v1/intelligence/case-index", headers=headers("operations")).status_code == 403
 
 
@@ -68,7 +68,7 @@ def test_system_pages_hold_how_it_connects_limitations_and_changes():
 
     page = client.get(f"/api/v1/library/systems/{line4['id']}", headers=headers("st-electrical")).json()
     assert "run-permit" in page["how_it_connects"] and page["known_limitations"]
-    assert len(page["changes"]) >= 2 and {row["tag"] for row in page["equipment"]} >= {"11-P-401", "11-VFD-401"}
+    assert len(page["changes"]) >= 2 and {row["tag"] for row in page["equipment"]} >= {"21B-P-401A", "21B-VFD-401A"}
     assert page["can_edit"] is False and page["can_record_change"] is True
 
     added = client.post(f"/api/v1/library/systems/{line4['id']}/changes", headers=headers("st-electrical"),
@@ -115,7 +115,7 @@ def test_problem_words_alone_do_not_bring_other_equipment_types_procedures():
             if other_type(db.get(Fault, item.fault_id).equipment_id)}
     assert instructions, "the demo data has 'Stopped / tripped' instructions for other equipment types"
 
-    fault_id = report("11-VFD-401", "Stopped / tripped", "Drive tripped again")
+    fault_id = report("21B-VFD-401A", "Stopped / tripped", "Drive tripped again")
     context = client.get(f"/api/v1/faults/{fault_id}/context", headers=headers("automation")).json()
     assert not {item["id"] for item in context["legacy_knowledge"]} & instructions
     assert not {item["id"] for item in context["approved_procedures"]} & procedures

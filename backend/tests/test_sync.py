@@ -175,7 +175,7 @@ def test_offline_events_cannot_bypass_permissions():
         event("FAULT_ACTION", fault_id, 1, {"action": "acknowledge"}),
         event("OPERATOR_UPDATE", fault_id, 2, {"note": "Pressure still low"}, actor_id="USER-supervisor"),
         event("KNOWLEDGE_APPROVED", fault_id, 3, {}),
-        event("FAULT_REPORTED", "not-a-uuid", 4, {"symptom": "x", "operational_impact": "y", "equipment_id": None, "equipment_confirmed": False, "reported_location": "PS01"}),
+        event("FAULT_REPORTED", "not-a-uuid", 4, {"symptom": "x", "operational_impact": "y", "equipment_id": None, "equipment_confirmed": False, "reported_location": "PS1"}),
     ]
     results = client.post("/api/v1/sync/events", headers=operations, json=batch).json()["results"]
     assert [(item["status"], item["status_code"]) for item in results] == [

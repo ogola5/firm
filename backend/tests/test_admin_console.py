@@ -74,7 +74,7 @@ def test_rules_change_the_workflow_and_can_be_reset():
         rows = {row["key"]: row for row in client.get("/api/v1/admin/settings", headers=admin).json()}
         assert rows["response_minutes_low"]["changed"] and rows["response_minutes_low"]["updated_by"]
         operations = headers("operations")
-        valve = next(row for row in client.get("/api/v1/equipment?search=11-MOV-602", headers=operations).json() if row["tag"] == "11-MOV-602")
+        valve = next(row for row in client.get("/api/v1/equipment?search=11A-MOV-602", headers=operations).json() if row["tag"] == "11A-MOV-602")
         fault = client.post("/api/v1/faults", headers=operations, json={
             "equipment_id": valve["id"], "symptom": "Wrong or no reading", "severity": "Low",
             "operational_impact": "No effect yet: Needs attention, not urgent",
@@ -105,23 +105,23 @@ def test_the_administrator_adds_demo_equipment_by_hand_or_from_a_csv():
     admin = headers("admin")
     tag = f"ADM-P-{datetime.now().strftime('%H%M%S%f')[:10]}"
     added = client.post("/api/v1/admin/equipment", headers=admin, json={
-        "tag": tag, "name": "Demo booster pump C", "section": "Mechanical", "station": "PS02", "location": "Pump house",
+        "tag": tag, "name": "Demo booster pump C", "section": "Mechanical", "station": "PS10", "location": "Pump house",
         "criticality": "High", "aliases": "booster pump c",
     })
     assert added.status_code == 201, added.text
     assert added.json()["region"] == "Nairobi"  # from the station
     assert client.post("/api/v1/admin/equipment", headers=admin, json={
-        "tag": tag, "name": "Again", "section": "Mechanical", "station": "PS02"}).status_code == 409
+        "tag": tag, "name": "Again", "section": "Mechanical", "station": "PS10"}).status_code == 409
     assert client.post("/api/v1/admin/equipment", headers=admin, json={
-        "tag": "X-1", "name": "Bad", "section": "Instrumentation", "station": "PS02"}).status_code == 422
+        "tag": "X-1", "name": "Bad", "section": "Instrumentation", "station": "PS10"}).status_code == 422
     found = client.get(f"/api/v1/equipment?search={tag}", headers=headers("operations")).json()
     assert any(row["tag"] == tag for row in found)  # Operations can report on it at once
 
     csv_text = "\n".join([
         "tag,name,section,station,region,criticality",
-        f"{tag}-A,Demo valve A,Electrical,PS02,,Medium",
+        f"{tag}-A,Demo valve A,Electrical,PS10,,Medium",
         f"{tag}-B,Demo transmitter B,Systems Automation,NEW-STN,Western,Low",
-        f"{tag}-C,Bad row,Plumbing,PS02,,Medium",
+        f"{tag}-C,Bad row,Plumbing,PS10,,Medium",
     ])
     checked = client.post("/api/v1/admin/equipment/import", headers=admin, json={"csv": csv_text})
     assert checked.status_code == 200 and checked.json()["saved"] is False

@@ -24,7 +24,7 @@ export const perfProbe = {
       id: `PERF-EQ-${index}`,
       tag: `PERF-${String(index).padStart(5, "0")}`,
       name: `Synthetic perf asset ${index}`,
-      station: ["PS01", "PS02", "DEPOT01"][index % 3],
+      station: ["PS1", "PS10", "PS27"][index % 3],
       category: "Perf",
       section: "Electrical",
       location: `Synthetic bay ${index % 40}`,
