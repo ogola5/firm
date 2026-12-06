@@ -11,6 +11,7 @@ import { networkFetch } from "../offline/network";
 import { queryClient } from "../lib/query";
 import { Login, SIGNED_OUT_REASON } from "./Login";
 import { registerServiceWorker } from "./pwa";
+import { ErrorBoundary } from "./ErrorBoundary";
 import { Shell } from "./Shell";
 
 export function App() {
@@ -24,7 +25,9 @@ export function App() {
       return null;
     }
   });
-  useEffect(() => registerServiceWorker(), []);
+  useEffect(() => {
+    registerServiceWorker();
+  }, []);
   useEffect(() => {
     const token = localStorage.getItem("kpc-token");
     if (!user || !token) return;
@@ -69,7 +72,7 @@ export function App() {
     return () => window.removeEventListener(SESSION_ENDED, onEnded);
   }, []);
   return (
-    <>
+    <ErrorBoundary>
     <Routes>
       {/* Demonstration only: where the prototype's emails go (no real mail is sent). */}
       <Route path="/mailbox" element={<DemoMailbox />} />
@@ -84,6 +87,6 @@ export function App() {
         </>}
     </Routes>
     <Toaster />
-    </>
+    </ErrorBoundary>
   );
 }

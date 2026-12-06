@@ -108,7 +108,11 @@ export function Assistant({ user }: { user: User }) {
   const end = useRef<HTMLDivElement>(null);
   const examples = EXAMPLES[TECHNICAL.includes(user.role) ? "technician" : user.role === "operations" ? "operations" : "manager"];
 
-  useEffect(() => end.current?.scrollIntoView({ block: "end" }), [turns]);
+  // Braces matter: newer browsers return a Promise from scrollIntoView, and an effect must return nothing
+  // (or a clean-up function), or React fails and the page goes blank.
+  useEffect(() => {
+    end.current?.scrollIntoView({ block: "end" });
+  }, [turns]);
 
   async function send(text: string) {
     const asked = text.trim();
