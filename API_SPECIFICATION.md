@@ -44,6 +44,10 @@ Equipment:
 - `GET /api/v1/equipment/{id}`
 - `GET /api/v1/equipment/{id}/history`
 
+Assistant ("Ask", everyone signed in):
+- `POST /api/v1/assistant/ask` (`question`, up to 500 characters) → `answer`, `sources` (`kind`, `label`, `link`), `used_ai`, `model`, `note`. Records are collected within the asker's permissions; a model (OpenRouter, `ASSISTANT_MODEL` then `ASSISTANT_FALLBACK_MODEL`) writes the answer from them only when `OPENROUTER_API_KEY` is set. Limited per person per hour.
+- `POST /api/v1/assistant/{id}/feedback` (`helpful`); `GET /api/v1/admin/assistant` (recent questions, for the System Administrator).
+
 Admin console (System Administrator; `developer` tools need the developer / owner account):
 - `GET /api/v1/system/config` (public: banner and feature switches)
 - `GET /api/v1/admin/health` (version, database and migration, background timer, files, mail, sync conflicts, recent errors, demo reset state)

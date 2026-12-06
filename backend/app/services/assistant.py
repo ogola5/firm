@@ -1,0 +1,358 @@
+"""The assistant ("Ask"): answers questions from the app's own records, within the asker's permissions.
+
+1. Find: equipment and its system named in the question, past faults (causes, what worked, what didn't),
+   approved procedures and expert know-how, using the same search and the same scope rules as the screens.
+   Nothing outside the asker's permissions is ever collected, so it cannot reach the answer.
+2. Answer from the records alone (always available), and, when an OpenRouter key and model are set,
+   have the model write it in plain words from those records only, citing their references.
+3. Every question is kept with its answer and sources, for feedback and for checking quality.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import re
+import uuid
+from collections import Counter
+from datetime import timedelta
+
+import httpx
+from fastapi import HTTPException
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
+from app.models import (
+    AssistantQuestion, Diagnosis, Equipment, ExpertSession, Fault, Intervention, ProcedureUpdate, System, SystemChange, User,
+    utc_datetime, utcnow,
+)
+from app.services import text_search
+from app.services.access import region_filter, require_fault_scope, role_key
+from app.services.catalogue import CAUSE_CATEGORIES, type_name, type_of
+from app.services.equipment_search import rank_equipment
+
+logger = logging.getLogger("kpc")
+OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
+TIMEOUT_SECONDS = 45
+# The most recent run of the model, for the health page.
+status = {"last_ok_at": None, "last_error": "", "last_model": ""}
+
+# Words that say what kind of question it is, not what it is about.
+QUESTION_WORDS = {
+    "what", "why", "how", "when", "where", "which", "who", "could", "would", "should", "can", "may", "might", "i", "we", "you",
+    "me", "my", "see", "show", "tell", "give", "explain", "about", "does", "do", "did", "is", "are", "was", "were", "has", "have",
+    "had", "been", "be", "it", "its", "work", "works", "working", "worked", "operation", "operate", "operates", "cause", "causes",
+    "caused", "causing", "the", "of", "on", "with", "them", "their", "they", "this", "that", "these", "please", "component",
+    "components", "parts", "there", "any", "if", "occurred", "happened", "before", "again", "keep", "keeps", "all", "and", "or",
+    "to", "for", "in", "a", "an", "from", "so", "also", "know", "need", "want", "fix", "fixed", "repair", "repaired", "problem",
+}
+# Levels: who reads the answer, and how it should be written for them.
+STYLE = {
+    "technician": "Write for a maintenance technician: what to check first and what to do, in short numbered steps, "
+                  "then what did not work before. Mention safety and isolation before any hands-on step.",
+    "lead": "Write for a Chief Technician or engineer: the likely causes in order with how often each occurred, what worked "
+            "and what did not, patterns across faults, and anything that needs a decision.",
+    "manager": "Write for a manager: a short summary of how often it happens, the main causes, what fixes it, and what "
+               "would stop it recurring. No step-by-step instructions.",
+    "operations": "Write for a control-room operator: what it usually means, what to tell maintenance, and what not to try. "
+                  "No technical repair steps.",
+    "executive": "Write for an executive: two or three sentences on how often it happens and whether it is under control.",
+}
+
+
+def level(user: User) -> str:
+    key = role_key(user)
+    if key in ("technician_st", "technician_pt", "systems_automation", "assistant_engineer", "engineer"):
+        return "technician"
+    if key in ("technician_ct", "senior_engineer", "chief_engineer"):
+        return "lead"
+    if key == "operations":
+        return "operations"
+    if key == "managing_director":
+        return "executive"
+    return "manager"
+
+
+FILLER = {"own", "itself", "themselves", "randomly", "suddenly", "sometimes", "always", "keeps", "usually", "often"}
+
+
+def _singular(word: str) -> str:
+    """valves -> valve, batteries -> battery; leaves tags, numbers and words like "pass" alone."""
+    if len(word) <= 3 or any(char.isdigit() for char in word) or "-" in word:
+        return word
+    if word.endswith("ies"):
+        return word[:-3] + "y"
+    if word.endswith("s") and not word.endswith("ss"):
+        return word[:-1]
+    return word
+
+
+def _content(question: str) -> str:
+    words = re.findall(r"[a-z0-9]+(?:-[a-z0-9]+)*", question.lower())
+    return " ".join(_singular(word) for word in words if word not in QUESTION_WORDS and word not in FILLER)
+
+
+def _visible_equipment(db: Session, user: User) -> list[Equipment]:
+    query = select(Equipment).where(~Equipment.tag.like("UNCONFIRMED-%"))
+    in_region = region_filter(user)
+    if in_region is not None:
+        query = query.where(in_region)
+    return list(db.scalars(query))
+
+
+def _may_see(user: User, fault: Fault) -> bool:
+    try:
+        require_fault_scope(user, fault)
+        return True
+    except HTTPException:
+        return False
+
+
+def _case(db: Session, fault: Fault) -> dict:
+    diagnoses = db.scalars(select(Diagnosis).where(Diagnosis.fault_id == fault.id).order_by(Diagnosis.created_at)).all()
+    attempts = db.scalars(select(Intervention).where(Intervention.fault_id == fault.id).order_by(Intervention.created_at)).all()
+    equipment = fault.equipment if fault.equipment_confirmed else None
+    return {
+        "reference": fault.reference, "id": fault.id,
+        "equipment": f"{equipment.tag} ({equipment.name})" if equipment else (fault.reported_equipment_text or "equipment not identified"),
+        "date": utc_datetime(fault.created_at).date().isoformat(), "symptom": fault.symptom, "status": fault.status,
+        "reported": (fault.description or "").split("\n")[0][:220],
+        "cause": "; ".join(dict.fromkeys(item.possible_cause for item in diagnoses if item.possible_cause))[:240],
+        "did_not_work": [item.corrective_action for item in attempts if item.outcome == "FAILED"][:3],
+        "worked": [item.corrective_action for item in attempts if item.outcome == "SUCCESS"][:2],
+    }
+
+
+def gather(db: Session, user: User, question: str) -> dict:
+    """The records that answer the question, within this person's permissions."""
+    key = role_key(user)
+    content = _content(question)
+    found: dict = {"equipment": [], "system": None, "faults": [], "causes": [], "procedures": [], "experts": [], "counts": {}}
+    if key == "hr_officer":
+        return found  # no maintenance records for this role
+    sees_records = key != "managing_director"
+
+    equipment = rank_equipment(_visible_equipment(db, user), content or question)[:2] if (content or question) else []
+    found["equipment"] = [{"tag": item.tag, "name": item.name, "section": item.section, "station": item.station,
+                           "location": item.location, "criticality": item.criticality, "id": item.id} for item in equipment]
+
+    # The system the equipment belongs to: what it is, how its parts connect, its limitations and changes.
+    system = db.get(System, equipment[0].system_id) if equipment and equipment[0].system_id else None
+    if not system and content:
+        system = next((item for item in db.scalars(select(System))
+                       if all(word in item.name.lower() for word in content.split()[:2])), None)
+    if system:
+        parts = db.scalars(select(Equipment).where(Equipment.system_id == system.id).order_by(Equipment.tag)).all()
+        changes = db.scalars(select(SystemChange).where(SystemChange.system_id == system.id)
+                             .order_by(SystemChange.changed_on.desc()).limit(3)).all()
+        found["system"] = {
+            "id": system.id, "name": system.name, "station": system.station, "legacy": bool(system.legacy),
+            "description": system.description, "how_it_connects": system.how_it_connects, "limitations": system.known_limitations,
+            "parts": [{"tag": item.tag, "name": item.name, "type": type_name(type_of(item.tag)), "section": item.section} for item in parts],
+            "changes": [f"{item.changed_on}: {item.what_changed}" for item in changes],
+        }
+
+    # Past faults: on the equipment named, and any whose report, cause or fix matches the question.
+    candidates: list[Fault] = []
+    if equipment:
+        candidates += db.scalars(select(Fault).where(Fault.equipment_id.in_([item.id for item in equipment]),
+                                                     Fault.equipment_confirmed == 1).order_by(Fault.created_at.desc()).limit(6)).all()
+    if content:
+        ids = text_search.ranked_fault_ids(db, content, limit=20)
+        if not ids:  # a long question: try its words one by one and keep the faults most of them point to
+            tally: Counter = Counter()
+            for word in content.split()[:6]:
+                tally.update(text_search.ranked_fault_ids(db, word, limit=30))
+            ids = [fault_id for fault_id, hits in tally.most_common(12) if hits >= max(1, min(2, len(content.split())))]
+        candidates += [fault for fault in (db.get(Fault, fault_id) for fault_id in ids) if fault]
+    unique = list({fault.id: fault for fault in candidates}.values())
+    # The executive gets counts only (headline figures), never the individual records.
+    visible = [fault for fault in unique if _may_see(user, fault)] if sees_records else []
+    counted = visible if sees_records else unique
+    found["counts"] = {"faults_found": len(counted),
+                       "last_year": sum(1 for fault in counted if utc_datetime(fault.created_at) >= utcnow() - timedelta(days=365))}
+    if visible:
+        found["faults"] = [_case(db, fault) for fault in visible[:8]]
+        causes: Counter = Counter()
+        for diagnosis in db.scalars(select(Diagnosis).where(Diagnosis.fault_id.in_([fault.id for fault in visible]))):
+            causes[CAUSE_CATEGORIES.get(diagnosis.cause_category) or diagnosis.possible_cause] += 1
+        found["causes"] = [{"cause": cause, "times": times} for cause, times in causes.most_common(5) if cause]
+
+    # Approved procedures and expert know-how (shared across sections and regions).
+    if sees_records and content:
+        hits = text_search.search(db, content, ("procedure", "expert"), limit=10)
+        if not hits:
+            words = content.split()
+            hits = [hit for word in words[:4] for hit in text_search.search(db, word, ("procedure", "expert"), limit=4)]
+        types = {type_of(item.tag) for item in equipment}
+        for hit in hits:
+            if hit.kind == "procedure":
+                update = db.get(ProcedureUpdate, hit.id)
+                if update and update.status == "APPROVED" and update.reference not in {p["reference"] for p in found["procedures"]}:
+                    found["procedures"].append({
+                        "reference": update.reference, "version": update.version, "title": update.title,
+                        "when": update.observed_symptom, "cause": update.confirmed_cause, "checks": update.diagnostic_procedure,
+                        "fix": update.corrective_action, "safety": update.safety, "tools": update.tools_materials,
+                        "link": f"/procedures/{update.id}/versions",
+                    })
+            elif hit.kind == "expert":
+                session = db.get(ExpertSession, hit.id)
+                if session and session.status == "APPROVED" and session.id not in {e["id"] for e in found["experts"]}:
+                    expert = db.get(User, session.expert_id)
+                    found["experts"].append({"id": session.id, "title": session.title, "by": expert.display_name if expert else "",
+                                             "first_checks": session.first_checks, "what_fools_people": session.what_fools_people,
+                                             "type": session.equipment_type, "relevant": session.equipment_type in types})
+        found["procedures"] = found["procedures"][:4]
+        found["experts"] = found["experts"][:2]
+    return found
+
+
+def sources(found: dict) -> list[dict]:
+    """The records behind the answer, each with where to open it."""
+    rows = [{"kind": "equipment", "label": f"{item['tag']} · {item['name']}", "link": f"/equipment/{item['id']}"} for item in found["equipment"]]
+    if found["system"]:
+        rows.append({"kind": "system", "label": found["system"]["name"], "link": f"/library/systems/{found['system']['id']}"})
+    rows += [{"kind": "fault", "label": f"{item['reference']} · {item['equipment']}: {item['symptom']}",
+              "link": f"/faults?mode=history&fault={item['id']}"} for item in found["faults"]]
+    rows += [{"kind": "procedure", "label": f"{item['reference']} v{item['version']}: {item['title']}", "link": item["link"]}
+             for item in found["procedures"]]
+    rows += [{"kind": "expert", "label": f"Expert know-how: {item['title']}", "link": f"/library/{item['type']}"} for item in found["experts"]]
+    return rows
+
+
+def records_answer(found: dict, user: User) -> str:
+    """The answer from the records alone, in short sections (always available, no AI)."""
+    if role_key(user) == "hr_officer":
+        return "The assistant answers maintenance questions from fault records, which your role does not see."
+    lines: list[str] = []
+    if role_key(user) == "managing_director":
+        counts = found["counts"]
+        if not counts.get("faults_found"):
+            return "Nothing in our records matches that yet."
+        return (f"Our records have {counts['faults_found']} matching fault(s), {counts['last_year']} of them in the last year. "
+                "Analytics has the trends; the detail of each fault is for maintenance staff.")
+    for item in found["equipment"][:1]:
+        lines.append(f"### {item['tag']} · {item['name']}")
+        lines.append(f"{item['section']} section · {item['station']} · {item['location']} · criticality {item['criticality']}")
+    system = found["system"]
+    if system:
+        lines.append(f"### Part of: {system['name']}{' (legacy system)' if system['legacy'] else ''}")
+        for label, value in (("What it is", system["description"]), ("How the parts work together", system["how_it_connects"]),
+                             ("Known limitations", system["limitations"])):
+            if value:
+                lines.append(f"**{label}:** {value}")
+        if system["parts"]:
+            lines.append("**Its parts:**")
+            lines += [f"- {part['tag']} · {part['name']} ({part['type']}, {part['section']})" for part in system["parts"]]
+        if system["changes"]:
+            lines.append("**Changes over the years:** " + " ".join(system["changes"]))
+    if found["causes"]:
+        lines.append("### Usual causes in our records")
+        lines += [f"- {item['cause']}: {item['times']} time(s)" for item in found["causes"]]
+    if found["faults"]:
+        lines.append("### What happened before")
+        for case in found["faults"][:5]:
+            line = f"- **{case['reference']}** ({case['date']}, {case['equipment']}): {case['symptom']}."
+            if case["cause"]:
+                line += f" Found: {case['cause']}."
+            if case["did_not_work"]:
+                line += f" Didn't work: {'; '.join(case['did_not_work'])}."
+            if case["worked"]:
+                line += f" Worked: {'; '.join(case['worked'])}."
+            lines.append(line)
+    if found["procedures"]:
+        lines.append("### Procedures")
+        for item in found["procedures"]:
+            lines.append(f"- **{item['reference']} v{item['version']}: {item['title']}**. Check first: {item['checks'][:300]}"
+                         f"{' Safety: ' + item['safety'] if item['safety'] else ''}")
+    for item in found["experts"]:
+        lines.append(f"### From {item['by']}: {item['title']}")
+        lines.append(f"First checks: {item['first_checks']}" + (f" What fools people: {item['what_fools_people']}" if item["what_fools_people"] else ""))
+    if not lines:
+        return ("I could not find anything in our records about that. Try the equipment tag (for example 11-P-401), "
+                "its usual name (\"line 4 pump A\"), or the problem in a few words (\"valve won't close\").")
+    return "\n".join(lines)
+
+
+SYSTEM_PROMPT = """You are the KPC Maintenance assistant. You answer questions using ONLY the records given to you
+from KPC's maintenance system (equipment, systems, past faults, causes, what worked and what did not, approved
+procedures, expert know-how). This is illustrative demonstration data.
+
+Rules:
+- Use only the records. If they do not answer the question, say so plainly and suggest what to search for instead.
+  Never invent equipment, causes, readings, part numbers, procedures or people.
+- Cite the references you rely on in square brackets, exactly as given, e.g. [KPC-DMO-00012] or [PU-LIB-0001].
+- Say how often a cause occurred when the records show it. Mention what did NOT work, so it is not repeated.
+- Safety first: before any hands-on step, remind the reader to follow the permit, isolation and site safety procedures.
+- Plain English, short sentences, no jargon a technician would not use. Use short headings or numbered steps where helpful.
+- Keep it under 250 words.
+"""
+
+
+def _model_answer(question: str, found: dict, user: User) -> tuple[str, str]:
+    """Ask OpenRouter (the first model, then the fallback) to write the answer from the records. Returns (text, model)."""
+    models = [name for name in (settings.assistant_model.strip(), settings.assistant_fallback_model.strip()) if name]
+    body = {
+        "model": models[0],
+        "messages": [
+            {"role": "system", "content": SYSTEM_PROMPT + "\n" + STYLE[level(user)]},
+            {"role": "user", "content": f"Question from {user.display_name} ({role_key(user)}):\n{question}\n\n"
+                                        f"Records (JSON):\n{json.dumps(found, ensure_ascii=False, default=str)[:24000]}"},
+        ],
+        "temperature": 0.2,
+        "max_tokens": 700,
+        # OpenRouter: only providers that do not keep or train on the data.
+        "provider": {"data_collection": "deny"},
+    }
+    if len(models) > 1:
+        body["models"] = models  # OpenRouter tries them in order
+    response = httpx.post(OPENROUTER_URL, json=body, timeout=TIMEOUT_SECONDS, headers={
+        "Authorization": f"Bearer {settings.openrouter_api_key}",
+        "HTTP-Referer": settings.app_url, "X-Title": "KPC Maintenance demo",
+    })
+    response.raise_for_status()
+    data = response.json()
+    text = (data.get("choices") or [{}])[0].get("message", {}).get("content", "").strip()
+    if not text:
+        raise ValueError("The model returned no answer")
+    return text, str(data.get("model") or models[0])
+
+
+def ai_ready() -> bool:
+    return bool(settings.assistant_enabled and settings.openrouter_api_key.strip() and settings.assistant_model.strip())
+
+
+def ask(db: Session, user: User, question: str) -> dict:
+    from app.services.system_settings import apply_saved
+
+    apply_saved(db)
+    question = " ".join(question.split())
+    if not settings.assistant_enabled:
+        raise HTTPException(status_code=403, detail="The assistant is switched off.")
+    if not 3 <= len(question) <= 500:
+        raise HTTPException(status_code=422, detail="Ask a question of up to 500 characters.")
+    asked = db.scalar(select(func.count()).select_from(AssistantQuestion).where(
+        AssistantQuestion.user_id == user.id, AssistantQuestion.created_at >= utcnow() - timedelta(hours=1))) or 0
+    if asked >= settings.assistant_questions_per_hour:
+        raise HTTPException(status_code=429, detail="That is the most questions for this hour. Try again later.")
+
+    found = gather(db, user, question)
+    answer, model, error, used_ai = records_answer(found, user), "", "", False
+    has_records = any(found[key] for key in ("equipment", "system", "faults", "procedures", "experts"))
+    if ai_ready() and has_records and role_key(user) != "hr_officer":
+        try:
+            answer, model = _model_answer(question, found, user)
+            used_ai = True
+            status.update(last_ok_at=utcnow().isoformat(), last_error="", last_model=model)
+        except Exception as exc:  # the records answer stands in; the reason is kept for the health page
+            error = f"{type(exc).__name__}: {str(exc)[:200]}"
+            status.update(last_error=error)
+            logger.warning("Assistant model unavailable: %s", error)
+    row = AssistantQuestion(id=str(uuid.uuid4()), user_id=user.id, question=question, answer=answer,
+                            sources=json.dumps(sources(found)), used_ai=int(used_ai), model=model, error=error, created_at=utcnow())
+    db.add(row)
+    db.commit()
+    return {
+        "id": row.id, "answer": answer, "sources": sources(found), "used_ai": used_ai, "model": model,
+        "note": "" if used_ai else ("Answered from our records only." if not error else "The writing model did not answer; this is from our records only."),
+    }

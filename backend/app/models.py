@@ -66,6 +66,21 @@ class User(Base):
     developer: Mapped[int] = mapped_column(Integer, default=0)
 
 
+class AssistantQuestion(Base):
+    """One question to the assistant: what was asked, the answer, the records it came from, and feedback."""
+    __tablename__ = "assistant_questions"
+    id: Mapped[str] = mapped_column(String, primary_key=True)
+    user_id: Mapped[str] = mapped_column(String, index=True)
+    question: Mapped[str] = mapped_column(Text)
+    answer: Mapped[str] = mapped_column(Text, default="")
+    sources: Mapped[str] = mapped_column(Text, default="[]")
+    used_ai: Mapped[int] = mapped_column(Integer, default=0)
+    model: Mapped[str] = mapped_column(String, default="")
+    error: Mapped[str] = mapped_column(Text, default="")
+    helpful: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
 class AppSetting(Base):
     """A rule or switch the System Administrator changed in the app; overrides the default in core/config.py."""
     __tablename__ = "app_settings"

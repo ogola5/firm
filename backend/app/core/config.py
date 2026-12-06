@@ -121,6 +121,16 @@ class Settings(BaseSettings):
     feature_guided_demo: bool = True
     feature_network_simulator: bool = True
 
+    # The assistant ("Ask"): answers from the app's own records, within the asker's permissions.
+    # With an OpenRouter key and a model it also writes the answer in plain words; without them it still
+    # answers from the records. The key is set only in the environment (never in the app or the code).
+    assistant_enabled: bool = True
+    openrouter_api_key: str = ""
+    # OpenRouter model names, e.g. the ones your OpenClaw uses; the second is tried if the first fails.
+    assistant_model: str = ""
+    assistant_fallback_model: str = ""
+    assistant_questions_per_hour: int = 30
+
     @property
     def is_sqlite(self) -> bool:
         return self.database_url.startswith("sqlite")

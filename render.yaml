@@ -40,5 +40,13 @@ services:
         value: "true"
       - key: JWT_LIFETIME_HOURS
         value: "12"
+      # The assistant ("Ask"): an OpenRouter key for this app only (set it in the Render dashboard; never commit it),
+      # and the OpenRouter model names (the second is tried if the first fails). Without them, answers come from the records only.
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: ASSISTANT_MODEL
+        sync: false
+      - key: ASSISTANT_FALLBACK_MODEL
+        sync: false
       - key: SEED_PROFILE
         value: sample   # one small example per page; the system grows from real use ("full" = large illustrative history)

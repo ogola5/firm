@@ -29,7 +29,9 @@ type Health = {
   counts: { people_active: number; faults_open: number };
   errors: Array<{ at: string; where: string; message: string; kind: string }>;
   demo_reset: { running: boolean; started_at: string | null; finished_at: string | null; ok: boolean | null; by: string };
+  assistant?: { enabled: boolean; key_set: boolean; model: string; fallback_model: string; writing: boolean; last_ok_at: string | null; last_error: string; last_model: string };
 };
+type AskedRow = { id: string; at: string | null; who: string; question: string; used_ai: boolean; model: string; error: string; helpful: boolean | null; sources: number };
 type Rule = {
   key: string; group: string; label: string; help: string; kind: "int" | "bool" | "text"; minimum: number; maximum: number;
   developer_only: boolean; value: number | boolean | string; default: number | boolean | string; changed: boolean;
@@ -98,6 +100,18 @@ function HealthTab() {
         <span>{h.sync.conflicts_waiting ? `${h.sync.conflicts_waiting} change(s) from devices waiting for a decision` : "No changes waiting for a decision."}</span>
         <span className="text-muted-foreground">{h.counts.people_active} active accounts · {h.counts.faults_open} open faults</span>
       </Tile>
+      {h.assistant && (
+        <Tile title="Assistant (Ask)" state={!h.assistant.enabled ? "warn" : h.assistant.last_error ? "warn" : "good"}>
+          <span>
+            {!h.assistant.enabled ? "Switched off." : h.assistant.writing
+              ? `Answers written by ${h.assistant.model}${h.assistant.fallback_model ? `, then ${h.assistant.fallback_model}` : ""}.`
+              : `Answers from our records only (${h.assistant.key_set ? "no model chosen" : "no OpenRouter key on the server"}).`}
+          </span>
+          <span className="text-muted-foreground">
+            {h.assistant.last_error ? `Last problem: ${h.assistant.last_error}` : h.assistant.last_ok_at ? `Last answer written ${when(h.assistant.last_ok_at)}` : "No answers written yet."}
+          </span>
+        </Tile>
+      )}
       <Card className="md:col-span-2 xl:col-span-3">
         <CardHeader className="pb-2"><CardTitle className="text-lg">Recent errors</CardTitle><CardDescription>Since this server started. Messages only; details stay in the server log.</CardDescription></CardHeader>
         <CardContent>
@@ -372,6 +386,39 @@ function AuditTab() {
   );
 }
 
+/** What people asked the assistant, how it answered, and whether they found it helpful. */
+function AskedQuestions() {
+  const asked = useQuery({ queryKey: ["admin", "assistant"], queryFn: () => api<AskedRow[]>("/api/v1/admin/assistant") });
+  const rows = asked.data ?? [];
+  const rated = rows.filter((row) => row.helpful !== null);
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-lg">Questions people asked</CardTitle>
+        <CardDescription>
+          {rows.length ? `${rows.length} recent · ${rated.filter((row) => row.helpful).length} of ${rated.length} rated helpful · ${rows.filter((row) => row.used_ai).length} written by the model` : "No questions yet."}
+        </CardDescription>
+      </CardHeader>
+      {rows.length > 0 && (
+        <CardContent className="overflow-x-auto">
+          <table className="w-full text-sm" aria-label="Questions people asked">
+            <thead><tr className="text-left text-muted-foreground"><th className="py-1">When</th><th>Who</th><th>Question</th><th>Answer</th><th>Helpful</th></tr></thead>
+            <tbody>{rows.slice(0, 30).map((row) => (
+              <tr key={row.id} className="border-t border-border align-top">
+                <td className="whitespace-nowrap py-2 pr-3">{when(row.at)}</td>
+                <td className="pr-3">{row.who}</td>
+                <td className="pr-3">{row.question}</td>
+                <td className="pr-3 text-muted-foreground">{row.used_ai ? row.model : row.error ? "records only (model failed)" : "records only"} · {row.sources} record(s)</td>
+                <td>{row.helpful === null ? "—" : row.helpful ? "Yes" : "No"}</td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </CardContent>
+      )}
+    </Card>
+  );
+}
+
 function DeveloperTab() {
   const people = useQuery({ queryKey: ["admin", "people"], queryFn: () => api<Person[]>("/api/v1/admin/people") });
   const health = useQuery({ queryKey: ["admin", "health"], queryFn: () => api<Health>("/api/v1/admin/health"), refetchInterval: 5_000 });
@@ -413,6 +460,7 @@ function DeveloperTab() {
         </CardContent>
       </Card>
       <RulesTab developerGroup />
+      <AskedQuestions />
       <Card className="border-destructive/50">
         <CardHeader><CardTitle className="text-lg">Reset the demonstration data</CardTitle><CardDescription>Deletes everything (faults, accounts that enrolled, changes) and reloads the illustrative data. Everyone is signed out.</CardDescription></CardHeader>
         <CardContent className="grid gap-3">

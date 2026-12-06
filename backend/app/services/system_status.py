@@ -100,4 +100,16 @@ def health(db: Session) -> dict:
             "faults_open": open_faults,
         },
         "errors": list(recent_errors.items),
+        "assistant": _assistant(),
+    }
+
+
+def _assistant() -> dict:
+    from app.services import assistant
+
+    return {
+        "enabled": settings.assistant_enabled,
+        "key_set": bool(settings.openrouter_api_key.strip()),  # never the key itself
+        "model": settings.assistant_model, "fallback_model": settings.assistant_fallback_model,
+        "writing": assistant.ai_ready(), **assistant.status,
     }

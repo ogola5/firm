@@ -1,5 +1,25 @@
 # Changelog
 
+## 2026-12-08 — Ask: an assistant that answers from our own records
+
+- **Ask** (header, every screen): ask about equipment, a system or a fault. For example "How does line 4 pump A work, what are its parts?" or "Tank valves are closing on their own: what could be the cause and how has it been fixed?"
+- **How it answers** (`POST /api/v1/assistant/ask`):
+  1. **Finds the facts first,** with the same search and the same permission rules as the screens. That means:
+     - the equipment named in the question and its system: what it is, how the parts work together, its limitations, its parts and its changes;
+     - past faults: causes, what didn't work, what worked;
+     - usual causes, approved procedures and expert know-how.
+  2. **Never goes beyond the asker's permissions,** so nothing outside them can reach the answer:
+     - another region's records are left out;
+     - HR gets no fault records;
+     - the CEO gets counts only.
+  3. **Answers from the records alone** (always available).
+  4. **With an OpenRouter key and a model,** the model writes the answer in plain words for the asker's level (technician, lead, manager, operator, executive), from those records only. It cites their references and refuses to make anything up. If the first model fails, the fallback model is tried; if both fail, the records answer stands in.
+- **Privacy:** only the records for that question are sent, and OpenRouter is asked to use only providers that do not keep or train on data (`data_collection: deny`). The key is set only on the server (`OPENROUTER_API_KEY`) and is never shown in the app.
+- **Admin console:**
+  - Developer tools has the on/off switch, the model and fallback model, questions per hour, and the questions people asked, with their thumbs up/down.
+  - Health shows whether answers are being written by the model and the last problem.
+- Every question is kept with its answer, sources and feedback (`assistant_questions`, migration 0015).
+
 ## 2026-12-07 — Sign up and go; notes on the job; your current job first
 
 - **Sign up and go:**

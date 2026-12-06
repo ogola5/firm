@@ -12,6 +12,7 @@ import { useConnection, useSyncState } from "../offline/hooks";
 import { getSyncEngine, requestBackgroundSync, setSyncActor, startAutoSync } from "../offline/sync";
 import { NotificationBell } from "../features/notifications/Notifications";
 import { GlobalSearch } from "./GlobalSearch";
+import { Assistant } from "../features/assistant/Assistant";
 import { ThemeSwitch } from "../components/ThemeSwitch";
 import { TourBar } from "../features/tour/Tour";
 import { stopViewAs, useSystemConfig, viewingAs, VIEW_AS_RETURN } from "../lib/systemConfig";
@@ -279,6 +280,7 @@ export function Shell({ user, onLogout }: { user: User; onLogout: () => void }) 
           </div>
           <div className="flex shrink-0 items-center gap-2">
           <GlobalSearch user={user} areas={areas} />
+          <Assistant user={user} />
           <NotificationBell />
           <Button variant="outline" className="min-h-11 shrink-0 px-3 md:px-4" onClick={() => void getSyncEngine().syncNow("manual")} disabled={sync.phase === "syncing"}
             aria-label={sync.phase === "syncing" ? "Syncing" : "Sync now"}>

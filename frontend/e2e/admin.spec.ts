@@ -60,7 +60,7 @@ test("the developer checks health, changes a rule, adds equipment and views as a
 
   // View as a technician: their screens, read-only, then back.
   await page.getByRole("tab", { name: "Developer tools" }).click();
-  const person = page.getByLabel("Person");
+  const person = page.getByLabel("Person", { exact: true });
   await expect(person.locator("option", { hasText: "Senior Technician (ST) (Electrical, Nairobi)" })).toBeAttached();
   const options = await person.locator("option").allTextContents();
   await person.selectOption({ label: options.find((text) => text.includes("Senior Technician (ST) (Electrical, Nairobi)"))! });
