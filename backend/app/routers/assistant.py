@@ -19,6 +19,8 @@ router = APIRouter()
 
 class Question(BaseModel):
     question: str = Field(max_length=600)
+    # The page the person is on (e.g. /faults?fault=…, /equipment/…): "this" and "it" refer to what is on it.
+    page: str = Field(default="", max_length=400)
 
 
 class Feedback(BaseModel):
@@ -27,7 +29,7 @@ class Feedback(BaseModel):
 
 @router.post("/api/v1/assistant/ask")
 def ask(req: Question, user: User = Depends(current_user), db: Session = Depends(db_dep)):
-    return assistant.ask(db, user, req.question)
+    return assistant.ask(db, user, req.question, req.page)
 
 
 @router.post("/api/v1/assistant/{question_id}/feedback")

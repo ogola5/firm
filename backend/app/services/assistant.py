@@ -16,6 +16,7 @@ import uuid
 from collections import Counter
 from datetime import timedelta
 from statistics import median
+from urllib.parse import parse_qs, urlparse
 
 import httpx
 from fastapi import HTTPException
@@ -111,6 +112,32 @@ def _may_see(user: User, fault: Fault) -> bool:
         return False
 
 
+def _names(db: Session, ids) -> list[str]:
+    ids = [item for item in dict.fromkeys(ids) if item]
+    people = {person.id: person.display_name for person in db.scalars(select(User).where(User.id.in_(ids)))} if ids else {}
+    return [people[item] for item in ids if item in people]
+
+
+# History entries that show who attended in person (taking the job, arriving on site).
+ATTENDED_EVENTS = ("FAULT_ACKNOWLEDGE", "FAULT_ON_SITE")
+
+
+def _people(db: Session, fault: Fault) -> dict:
+    """Who took the job (from the job or its history), who was called in, who wrote it up, whose fix worked."""
+    taken = [item.assigned_user_id for item in db.scalars(select(FaultAssignment).where(FaultAssignment.fault_id == fault.id)
+                                                          .order_by(FaultAssignment.created_at))]
+    taken += [fault.assigned_user_id, *db.scalars(select(FaultEvent.actor_id).where(
+        FaultEvent.fault_id == fault.id, FaultEvent.event_type.in_(ATTENDED_EVENTS)).order_by(FaultEvent.created_at))]
+    attempts = db.scalars(select(Intervention).where(Intervention.fault_id == fault.id)).all()
+    return {
+        "taken_by": _names(db, taken),
+        "helpers": _names(db, db.scalars(select(FaultHelper.user_id).where(FaultHelper.fault_id == fault.id))),
+        "wrote_up": _names(db, [*db.scalars(select(Diagnosis.author_id).where(Diagnosis.fault_id == fault.id)),
+                                *(item.actor_id for item in attempts)]),
+        "fix_worked_by": _names(db, [item.actor_id for item in attempts if item.outcome == "SUCCESS"]),
+    }
+
+
 def _case(db: Session, fault: Fault) -> dict:
     diagnoses = db.scalars(select(Diagnosis).where(Diagnosis.fault_id == fault.id).order_by(Diagnosis.created_at)).all()
     attempts = db.scalars(select(Intervention).where(Intervention.fault_id == fault.id).order_by(Intervention.created_at)).all()
@@ -123,7 +150,23 @@ def _case(db: Session, fault: Fault) -> dict:
         "cause": "; ".join(dict.fromkeys(item.possible_cause for item in diagnoses if item.possible_cause))[:240],
         "did_not_work": [item.corrective_action for item in attempts if item.outcome == "FAILED"][:3],
         "worked": [item.corrective_action for item in attempts if item.outcome == "SUCCESS"][:2],
+        **_people(db, fault),
     }
+
+
+def who_has_done_this(cases: list[dict]) -> list[dict]:
+    """The people behind the matching past faults, the ones whose fixes worked first: who to call."""
+    people: dict[str, dict] = {}
+    for case in cases:
+        fixed = set(case["fix_worked_by"]) or (set(case["taken_by"]) if case["status"] in DONE else set())
+        for name in dict.fromkeys(case["taken_by"] + case["helpers"] + case["wrote_up"]):
+            row = people.setdefault(name, {"name": name, "faults_worked_on": 0, "fixed": 0, "latest": "", "references": []})
+            row["faults_worked_on"] += 1
+            row["fixed"] += int(name in fixed)
+            row["latest"] = max(row["latest"], case["date"])
+            row["references"].append(case["reference"])
+    newest_first = sorted(people.values(), key=lambda row: row["latest"], reverse=True)
+    return sorted(newest_first, key=lambda row: (-row["fixed"], -row["faults_worked_on"]))[:5]
 
 
 # Questions about totals, rankings or comparisons ("which section has most faults", "how many", "time saved"):
@@ -178,27 +221,61 @@ def overview(db: Session, user: User, everything: bool = False) -> dict:
 # cannot answer them, so they also get the most recent faults with who took them, helped and wrote them up.
 RECENT_QUESTION = re.compile(
     r"\b(last|latest|most recent|recent|recently|newest|today|yesterday|this week|this morning|last night|"
-    r"who (attended|took|takes|fixed|worked|handled|responded|repaired|came|went|is on|was on))\b")
+    r"who (attended|took|takes|handled|responded|came|went|is on|was on))\b")
+# Words that say which list is wanted, not what the problem is: a question made only of these has no problem to search.
+LIST_WORDS = {
+    "last", "latest", "recent", "recently", "newest", "today", "yesterday", "week", "morning", "night", "now", "right",
+    "currently", "moment", "attending", "attended", "attend", "site", "job", "jobs", "open", "taken", "untaken", "not",
+    "waiting", "breakdown", "fault", "faults", "breakdowns", "failure", "failures", "section", "station", "region",
+    "more", "most", "many", "much", "number", "total", "count", "per", "by", "each", "which", "who", "whom", "whose",
+    "took", "handled", "responded", "came", "went", "free", "time", "hour", "saved", "saving", "current", "nobody", "anyone",
+    "yet", "still", "someone", "somebody", "working", "attending", "list",
+}
+
+
+def _has_topic(content: str) -> bool:
+    """Does the question describe a problem or equipment, beyond which list it wants?"""
+    return any(word not in LIST_WORDS and _singular(word) not in LIST_WORDS for word in content.split())
 PLAIN_STATUS = {"REPORTED": "reported, nobody has taken it yet", "TRIAGED": "sent to a section, nobody has taken it yet",
                 "ASSIGNED": "sent to a section, nobody has taken it yet", "ACKNOWLEDGED": "taken, not yet on site",
                 "ON_SITE": "someone is on site", "RESTORED": "working again, waiting for Operations to confirm",
                 "CLOSED": "working again and confirmed"}
-# History entries that show who attended in person (taking the job, arriving on site).
-ATTENDED_EVENTS = ("FAULT_ACKNOWLEDGE", "FAULT_ON_SITE")
+# Questions about what is going on right now ("who is attending breakdowns", "which jobs are not taken").
+NOW_QUESTION = re.compile(
+    r"\b(now|right now|currently|at the moment|attending|on site|on the job|open jobs?|not taken|untaken|waiting|"
+    r"who is (on|working|attending|handling|at|free)|who's (on|working|attending))\b")
 
 
 def wants_recent(question: str) -> bool:
     return bool(RECENT_QUESTION.search(question.lower()))
 
 
+def wants_now(question: str) -> bool:
+    return bool(NOW_QUESTION.search(question.lower()))
+
+
 def _local(value) -> str:
     return utc_datetime(value).astimezone(local_zone()).strftime("%d %b %Y %H:%M") if value else ""
 
 
-def _names(db: Session, ids) -> list[str]:
-    ids = [item for item in dict.fromkeys(ids) if item]
-    people = {person.id: person.display_name for person in db.scalars(select(User).where(User.id.in_(ids)))} if ids else {}
-    return [people[item] for item in ids if item in people]
+def _job(db: Session, fault: Fault) -> dict:
+    """One fault as a job: what, where, when, where it stands and who is (or was) on it."""
+    equipment = fault.equipment if fault.equipment_confirmed else None
+    on_site = db.scalar(select(FaultEvent.created_at).where(FaultEvent.fault_id == fault.id, FaultEvent.event_type == "FAULT_ON_SITE")
+                        .order_by(FaultEvent.created_at.desc()).limit(1))
+    hours = (utcnow() - utc_datetime(fault.created_at)).total_seconds() / 3600
+    return {
+        "reference": fault.reference, "id": fault.id,
+        "equipment": f"{equipment.tag} ({equipment.name})" if equipment else (fault.reported_equipment_text or "equipment not identified"),
+        "station": equipment.station if equipment else "",
+        "symptom": fault.symptom, "safety_hazard": bool(fault.safety_hazard),
+        "reported_at": _local(fault.created_at), "reported_by": (_names(db, [fault.reporter_id]) or [""])[0],
+        "hours_since_reported": round(hours, 1),
+        "status": PLAIN_STATUS.get(fault.status, "being worked on"), "section": fault.assigned_section or "",
+        "on_site_since": _local(on_site) if on_site and fault.status not in DONE else "",
+        "working_again_at": _local(fault.restored_at),
+        **_people(db, fault),
+    }
 
 
 def recent(db: Session, user: User, equipment_ids: list[str] | None = None, limit: int = 5) -> list[dict]:
@@ -208,57 +285,82 @@ def recent(db: Session, user: User, equipment_ids: list[str] | None = None, limi
     if equipment_ids:
         query = query.where(Fault.equipment_id.in_(equipment_ids), Fault.equipment_confirmed == 1)
     for fault in db.scalars(query):
-        if not _may_see(user, fault):
-            continue
-        assignments = db.scalars(select(FaultAssignment).where(FaultAssignment.fault_id == fault.id)
-                                 .order_by(FaultAssignment.created_at)).all()
-        helpers = db.scalars(select(FaultHelper.user_id).where(FaultHelper.fault_id == fault.id)).all()
-        writers = [*db.scalars(select(Diagnosis.author_id).where(Diagnosis.fault_id == fault.id)),
-                   *db.scalars(select(Intervention.actor_id).where(Intervention.fault_id == fault.id))]
-        equipment = fault.equipment if fault.equipment_confirmed else None
-        rows.append({
-            "reference": fault.reference, "id": fault.id,
-            "equipment": f"{equipment.tag} ({equipment.name})" if equipment else (fault.reported_equipment_text or "equipment not identified"),
-            "symptom": fault.symptom, "reported_at": _local(fault.created_at),
-            "reported_by": (_names(db, [fault.reporter_id]) or [""])[0],
-            "status": PLAIN_STATUS.get(fault.status, "being worked on"),
-            "section": fault.assigned_section or "",
-            "taken_by": _names(db, [item.assigned_user_id for item in assignments] + [fault.assigned_user_id] + list(db.scalars(
-                select(FaultEvent.actor_id).where(FaultEvent.fault_id == fault.id, FaultEvent.event_type.in_(ATTENDED_EVENTS))
-                .order_by(FaultEvent.created_at)))),
-            "helpers": _names(db, helpers),
-            "wrote_up": _names(db, writers),
-            "working_again_at": _local(fault.restored_at),
-        })
+        if _may_see(user, fault):
+            rows.append(_job(db, fault))
         if len(rows) >= limit:
             break
     return rows
 
 
-def gather(db: Session, user: User, question: str) -> dict:
+def open_now(db: Session, user: User, limit: int = 15) -> list[dict]:
+    """Every job not yet working again that this person may see: who is on it, or that nobody has taken it."""
+    faults = db.scalars(select(Fault).where(Fault.status.not_in(DONE)).order_by(Fault.safety_hazard.desc(), Fault.created_at)).all()
+    return [_job(db, fault) for fault in faults if _may_see(user, fault)][:limit]
+
+
+def _page(db: Session, user: User, page: str) -> dict:
+    """What the person is looking at, from the page they asked on (only what they may see)."""
+    parsed = urlparse(page or "")
+    parts = [part for part in parsed.path.split("/") if part]
+    query = parse_qs(parsed.query)
+    fault_id = (query.get("fault") or [""])[0] or (parts[1] if len(parts) >= 2 and parts[0] == "jobs" else "")
+    if fault_id:
+        fault = db.get(Fault, fault_id)
+        return {"fault": fault} if fault and _may_see(user, fault) else {}
+    visible = {item.id: item for item in _visible_equipment(db, user)}
+    if len(parts) == 2 and parts[0] == "equipment" and parts[1] in visible:
+        return {"equipment": visible[parts[1]]}
+    tag = (query.get("equipment") or [""])[0]
+    if tag:
+        item = next((item for item in visible.values() if item.tag.lower() == tag.lower()), None)
+        return {"equipment": item} if item else {}
+    if len(parts) == 3 and parts[:2] == ["library", "systems"]:
+        system = db.get(System, parts[2])
+        return {"system": system} if system else {}
+    return {}
+
+
+def gather(db: Session, user: User, question: str, page: str = "") -> dict:
     """The records that answer the question, within this person's permissions."""
     key = role_key(user)
     content = _content(question)
-    found: dict = {"equipment": [], "system": None, "faults": [], "causes": [], "procedures": [], "experts": [], "counts": {},
-                   "overview": None, "recent": []}
+    found: dict = {"on_screen": None, "equipment": [], "system": None, "faults": [], "causes": [], "procedures": [], "experts": [],
+                   "who_has_done_this_before": [], "counts": {}, "overview": None, "recent": [], "open_now": []}
     if key == "hr_officer":
         return found  # no maintenance records for this role
     sees_records = key != "managing_director"
     if wants_overview(question):
         found["overview"] = overview(db, user, everything=not sees_records)
+    if sees_records and wants_now(question):
+        found["open_now"] = open_now(db, user)
 
-    equipment = rank_equipment(_visible_equipment(db, user), content or question)[:2] if (content or question) else []
+    # What the person is looking at: "this", "it" and "here" mean it, unless the question names something else.
+    screen = _page(db, user, page) if sees_records else {}
+    screen_fault = screen.get("fault")
+    equipment = rank_equipment(_visible_equipment(db, user), content)[:2] if content else []
+    if not equipment:
+        named = screen.get("equipment") or (screen_fault.equipment if screen_fault and screen_fault.equipment_confirmed else None)
+        equipment = [named] if named else []
+    if screen_fault:
+        found["on_screen"] = {"what": "the fault on the reader's screen", **_case(db, screen_fault), **_job(db, screen_fault)}
+    elif screen.get("equipment"):
+        found["on_screen"] = {"what": "the equipment page on the reader's screen", "equipment": f"{equipment[0].tag} ({equipment[0].name})"}
+    elif screen.get("system"):
+        found["on_screen"] = {"what": "the system page on the reader's screen", "system": screen["system"].name}
+
     if sees_records and wants_recent(question):
         # "Who attended the last breakdown on 21B-P-401A?" -> that equipment's latest; otherwise the latest anywhere.
         found["recent"] = recent(db, user, [item.id for item in equipment[:1]])
-    if (found["overview"] or found["recent"]) and not equipment:
-        # A totals or latest-work question about nothing in particular: those answer it; a word search would only add noise.
+    lists = found["recent"] or found["open_now"]
+    if not equipment and ((found["overview"] and not lists) or (lists and not _has_topic(content))):
+        # A totals, latest or right-now question about nothing in particular: those answer it; a word search would only add noise.
+        # ("Pump tripped and won't start, who did this last?" still searches: it describes a problem.)
         content = ""
     found["equipment"] = [{"tag": item.tag, "name": item.name, "section": item.section, "station": item.station,
                            "location": item.location, "criticality": item.criticality, "id": item.id} for item in equipment]
 
     # The system the equipment belongs to: what it is, how its parts connect, its limitations and changes.
-    system = db.get(System, equipment[0].system_id) if equipment and equipment[0].system_id else None
+    system = db.get(System, equipment[0].system_id) if equipment and equipment[0].system_id else screen.get("system")
     if not system and content:
         system = next((item for item in db.scalars(select(System))
                        if all(word in item.name.lower() for word in content.split()[:2])), None)
@@ -286,6 +388,15 @@ def gather(db: Session, user: User, question: str) -> dict:
                 tally.update(text_search.ranked_fault_ids(db, word, limit=30))
             ids = [fault_id for fault_id, hits in tally.most_common(12) if hits >= max(1, min(2, len(content.split())))]
         candidates += [fault for fault in (db.get(Fault, fault_id) for fault_id in ids) if fault]
+    if screen_fault:
+        # Earlier faults most like the one on screen (same rules as "Similar faults" on the fault page), on any equipment.
+        from app.services.analytics.facts import load_facts
+        from app.services.analytics.similarity import similar_faults
+        facts = load_facts(db)
+        target = next((item for item in facts if item.id == screen_fault.id), None)
+        if target:
+            candidates += [fault for fault in (db.get(Fault, item["fault_id"]) for item in similar_faults(target, facts, utcnow(), 6)) if fault]
+        candidates = [fault for fault in candidates if fault.id != screen_fault.id]  # "before" means other faults
     unique = list({fault.id: fault for fault in candidates}.values())
     # The executive gets counts only (headline figures), never the individual records.
     visible = [fault for fault in unique if _may_see(user, fault)] if sees_records else []
@@ -299,6 +410,7 @@ def gather(db: Session, user: User, question: str) -> dict:
         for diagnosis in db.scalars(select(Diagnosis).where(Diagnosis.fault_id.in_([fault.id for fault in visible]))):
             causes[CAUSE_CATEGORIES.get(diagnosis.cause_category) or diagnosis.possible_cause] += 1
         found["causes"] = [{"cause": cause, "times": times} for cause, times in causes.most_common(5) if cause]
+        found["who_has_done_this_before"] = who_has_done_this(found["faults"])
 
     # Approved procedures and expert know-how (shared across sections and regions).
     if sees_records and content:
@@ -340,12 +452,36 @@ def sources(found: dict) -> list[dict]:
              for item in found["procedures"]]
     rows += [{"kind": "expert", "label": f"Expert know-how: {item['title']}", "link": f"/library/{item['type']}"} for item in found["experts"]]
     shown = {item["id"] for item in found["faults"]}
-    rows += [{"kind": "fault", "label": f"{item['reference']} · {item['equipment']}: {item['symptom']}",
-              "link": f"/faults?mode=history&fault={item['id']}"} for item in found.get("recent", []) if item["id"] not in shown]
+    screen = found.get("on_screen") or {}
+    jobs = ([screen] if screen.get("reference") else []) + found.get("recent", []) + found.get("open_now", [])
+    for item in jobs:
+        if item["id"] not in shown:
+            shown.add(item["id"])
+            rows.append({"kind": "fault", "label": f"{item['reference']} · {item['equipment']}: {item['symptom']}",
+                         "link": f"/faults?mode=history&fault={item['id']}"})
     if found.get("overview"):
         rows.append({"kind": "analytics", "label": f"Fault totals by section ({plural(found['overview']['all_faults'], 'fault')})",
                      "link": "/analytics"})
     return rows
+
+
+def _job_line(item: dict) -> str:
+    """- **KPC-…** (when, equipment): symptom. Taken by …; helped by …. Now …"""
+    who = []
+    if item["taken_by"]:
+        who.append("taken by " + ", ".join(item["taken_by"]))
+    if item["helpers"]:
+        who.append("helped by " + ", ".join(item["helpers"]))
+    others = [name for name in item["wrote_up"] if name not in item["taken_by"] + item["helpers"]]
+    if others:
+        who.append("written up by " + ", ".join(others))
+    attended = "; ".join(who)
+    when = f"on site since {item['on_site_since']}" if item.get("on_site_since") else (
+        f"working again {item['working_again_at']}" if item.get("working_again_at") else "")
+    return (f"- **{item['reference']}** ({item['reported_at']}, {item['equipment']}): {item['symptom']}"
+            f"{' (safety)' if item.get('safety_hazard') else ''}. "
+            f"{attended[:1].upper() + attended[1:] if who else 'Nobody has taken it yet'}. Now {item['status']}"
+            f"{' (' + when + ')' if when else ''}.")
 
 
 def records_answer(found: dict, user: User) -> str:
@@ -376,22 +512,21 @@ def records_answer(found: dict, user: User) -> str:
             return "Nothing in our records matches that yet."
         return (f"Our records have {plural(counts['faults_found'], 'matching fault')}, {counts['last_year']} of them in the last year. "
                 "Analytics has the trends; the detail of each fault is for maintenance staff.")
+    screen = found.get("on_screen")
+    if screen and screen.get("reference"):
+        lines.append(f"### On your screen: {screen['reference']}")
+        lines.append(_job_line(screen)[2:])
+    if found.get("open_now"):
+        lines.append(f"### Not yet working again ({len(found['open_now'])})")
+        lines += [_job_line(item) for item in found["open_now"]]
     if found.get("recent"):
         lines.append("### Most recent faults")
-        for item in found["recent"]:
-            who = []
-            if item["taken_by"]:
-                who.append("taken by " + ", ".join(item["taken_by"]))
-            if item["helpers"]:
-                who.append("helped by " + ", ".join(item["helpers"]))
-            others = [name for name in item["wrote_up"] if name not in item["taken_by"] + item["helpers"]]
-            if others:
-                who.append("written up by " + ", ".join(others))
-            attended = "; ".join(who)
-            line = (f"- **{item['reference']}** ({item['reported_at']}, {item['equipment']}): {item['symptom']}. "
-                    f"{attended[:1].upper() + attended[1:] if who else 'Nobody has taken it yet'}. Now {item['status']}"
-                    f"{' (working again ' + item['working_again_at'] + ')' if item['working_again_at'] else ''}.")
-            lines.append(line)
+        lines += [_job_line(item) for item in found["recent"]]
+    if found.get("who_has_done_this_before"):
+        lines.append("### Who has done this before")
+        lines += [f"- **{row['name']}**: worked on {plural(row['faults_worked_on'], 'of these faults', 'of these faults')}"
+                  f"{', fixed ' + str(row['fixed']) if row['fixed'] else ''}, latest {row['latest']} ({', '.join(row['references'][:3])})."
+                  for row in found["who_has_done_this_before"]]
     for item in found["equipment"][:1]:
         lines.append(f"### {item['tag']} · {item['name']}")
         lines.append(f"{item['section']} section · {item['station']} · {item['location']} · criticality {item['criticality']}")
@@ -450,6 +585,12 @@ Rules:
 - "recent", when given, lists the latest faults newest first (the first one is the last breakdown), with who took
   each job, who helped and who wrote it up. Use it for questions about the latest work and who attended; name the
   people exactly as written, with the fault reference and the time.
+- "open_now", when given, lists every job not yet working again that the reader may see, safety first: who is on
+  each (taken by, helpers, on site since) or that nobody has taken it, and how long since it was reported.
+- "on_screen" is what the reader is looking at while asking: "this", "it", "here" and "this fault" mean it, unless
+  the question names something else. Past faults are OTHER faults like it (same equipment or similar symptoms).
+- "who_has_done_this_before" lists the people behind those past faults, the ones whose fixes worked first. For
+  "who did this before" or "who should I call", name them with how many they fixed and the references.
 - Cite the fault and procedure references you rely on in square brackets, exactly as given and one per bracket,
   e.g. [KPC-DMO-00012] [PU-LIB-0001]. Refer to systems and equipment by their name or tag (e.g. "Line 4 pump A unit",
   "21B-VMS-401A"), never with made-up codes.
@@ -489,7 +630,7 @@ def _model_answer(question: str, found: dict, user: User) -> tuple[str, str]:
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT + "\n" + STYLE[level(user)]},
         {"role": "user", "content": f"Question from {user.display_name} ({role_key(user)}):\n{question}\n\n"
-                                    f"Records (JSON):\n{json.dumps(found, ensure_ascii=False, default=str)[:24000]}"},
+                                    f"Records (JSON):\n{json.dumps(found, ensure_ascii=False, default=str)[:40000]}"},
     ]
     problems = []
     for model in models:
@@ -504,7 +645,7 @@ def ai_ready() -> bool:
     return bool(settings.assistant_enabled and settings.openrouter_api_key.strip() and settings.assistant_model.strip())
 
 
-def ask(db: Session, user: User, question: str) -> dict:
+def ask(db: Session, user: User, question: str, page: str = "") -> dict:
     from app.services.system_settings import apply_saved
 
     apply_saved(db)
@@ -518,9 +659,10 @@ def ask(db: Session, user: User, question: str) -> dict:
     if asked >= settings.assistant_questions_per_hour:
         raise HTTPException(status_code=429, detail="That is the most questions for this hour. Try again later.")
 
-    found = gather(db, user, question)
+    found = gather(db, user, question, page)
     answer, model, error, used_ai = records_answer(found, user), "", "", False
-    has_records = any(found[key] for key in ("equipment", "system", "faults", "procedures", "experts", "overview", "recent"))
+    has_records = any(found[key] for key in ("on_screen", "equipment", "system", "faults", "procedures", "experts", "overview",
+                                             "recent", "open_now"))
     if ai_ready() and has_records and role_key(user) != "hr_officer":
         try:
             answer, model = _model_answer(question, found, user)
@@ -537,4 +679,13 @@ def ask(db: Session, user: User, question: str) -> dict:
     return {
         "id": row.id, "answer": answer, "sources": sources(found), "used_ai": used_ai, "model": model,
         "note": "" if used_ai else ("Answered from our records only." if not error else "The writing model did not answer; this is from our records only."),
+        "about": context_label(found),
     }
+
+
+def context_label(found: dict) -> str:
+    """What "this" meant, shown above the answer (empty when the page added nothing)."""
+    screen = found.get("on_screen") or {}
+    if screen.get("reference"):
+        return f"{screen['reference']} · {screen['equipment']}"
+    return screen.get("equipment") or screen.get("system") or ""

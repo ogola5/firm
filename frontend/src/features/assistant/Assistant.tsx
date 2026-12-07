@@ -1,6 +1,6 @@
 import { Bot, Send, Sparkles, ThumbsDown, ThumbsUp, X } from "lucide-react";
 import { Fragment, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { type User } from "../../auth";
 import { Button } from "../../components/ui/button";
 import { errorMessage } from "../../lib/query";
@@ -8,15 +8,20 @@ import { cn, plural } from "../../lib/utils";
 import { api } from "../../offline/api";
 
 type Source = { kind: string; label: string; link: string };
-type Answer = { id: string; answer: string; sources: Source[]; used_ai: boolean; model: string; note: string };
+type Answer = { id: string; answer: string; sources: Source[]; used_ai: boolean; model: string; note: string; about?: string };
 type Turn = { question: string; answer?: Answer; error?: string; helpful?: boolean };
 
 const EXAMPLES: Record<string, string[]> = {
-  technician: ["How does line 4 pump A work, and what are its parts?", "Tank valve won't open from SCADA: what could it be?", "Pump won't start after a trip"],
+  technician: ["Pump won't start after a trip: who fixed this before?", "Tank valve won't open from SCADA: what could it be?", "How does line 4 pump A work, and what are its parts?"],
+  lead: ["Who is attending breakdowns now?", "Which jobs has nobody taken yet?", "Who attended the last breakdown?"],
   operations: ["What usually stops line 4 pump A from starting?", "Tank valve won't close: what should I tell maintenance?"],
-  manager: ["Which faults keep coming back on the tank valves?", "What usually causes line 4 pump A to stop?"],
+  manager: ["Which section has more faults currently?", "Who is attending breakdowns now?", "Which faults keep coming back on the tank valves?"],
 };
+// On a fault or equipment page, "this" means what is on the screen.
+const ON_FAULT = ["Who did this before, and what fixed it?", "What did not work last time?", "Who is on this job now?"];
+const ON_EQUIPMENT = ["What usually goes wrong here, and who fixed it?", "Who attended the last breakdown here?"];
 const TECHNICAL = ["systems_automation", "technician_st", "technician_pt", "technician_ct", "assistant_engineer", "engineer", "senior_engineer", "chief_engineer"];
+const LEADS = ["technician_ct", "senior_engineer", "chief_engineer"];
 const REFERENCE = /\b((?:KPC|PU)-[A-Z]+-\d{4,5})\b/g;
 
 /** Bold (**x**) and references that link to their record. */
@@ -75,6 +80,7 @@ function TurnView({ turn, onFeedback }: { turn: Turn; onFeedback: (helpful: bool
       {turn.error && <p className="m-0 rounded-lg border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm">{turn.error}</p>}
       {turn.answer && (
         <article aria-label="Answer" className="grid gap-2 rounded-2xl rounded-bl-sm border border-border bg-card px-3 py-3">
+          {turn.answer.about && <p className="m-0 text-xs font-semibold text-muted-foreground">About: {turn.answer.about}</p>}
           <AnswerText text={turn.answer.answer} sources={turn.answer.sources} />
           {turn.answer.sources.length > 0 && (
             <details className="text-sm">
@@ -106,7 +112,12 @@ export function Assistant({ user }: { user: User }) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [busy, setBusy] = useState(false);
   const end = useRef<HTMLDivElement>(null);
-  const examples = EXAMPLES[TECHNICAL.includes(user.role) ? "technician" : user.role === "operations" ? "operations" : "manager"];
+  const location = useLocation();
+  const page = location.pathname + location.search;
+  const onFault = /[?&]fault=/.test(location.search) || location.pathname.startsWith("/jobs/");
+  const onEquipment = /^\/equipment\/[^/]+$/.test(location.pathname);
+  const examples = onFault ? ON_FAULT : onEquipment ? ON_EQUIPMENT
+    : EXAMPLES[LEADS.includes(user.role) ? "lead" : TECHNICAL.includes(user.role) ? "technician" : user.role === "operations" ? "operations" : "manager"];
 
   // Braces matter: newer browsers return a Promise from scrollIntoView, and an effect must return nothing
   // (or a clean-up function), or React fails and the page goes blank.
@@ -121,7 +132,7 @@ export function Assistant({ user }: { user: User }) {
     setQuestion("");
     setTurns((current) => [...current, { question: asked }]);
     try {
-      const answer = await api<Answer>("/api/v1/assistant/ask", { method: "POST", body: JSON.stringify({ question: asked }) });
+      const answer = await api<Answer>("/api/v1/assistant/ask", { method: "POST", body: JSON.stringify({ question: asked, page }) });
       setTurns((current) => current.map((turn, index) => (index === current.length - 1 ? { ...turn, answer } : turn)));
     } catch (reason) {
       const error = errorMessage(reason, "No answer right now. Check your connection and try again.");
@@ -170,7 +181,7 @@ export function Assistant({ user }: { user: User }) {
             <form onSubmit={(event: FormEvent) => { event.preventDefault(); void send(question); }} className="flex items-end gap-2 border-t border-border p-3">
               <textarea aria-label="Your question" value={question} onChange={(event) => setQuestion(event.target.value)} rows={2} maxLength={500}
                 onKeyDown={(event) => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void send(question); } }}
-                placeholder="Ask about equipment, a system, a fault…"
+                placeholder={onFault ? "Ask about this fault, or anything else…" : onEquipment ? "Ask about this equipment, or anything else…" : "Ask about equipment, a fault, or who is on what…"}
                 className="min-h-12 flex-1 resize-none rounded-lg border border-input bg-card px-3 py-2 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" />
               <Button type="submit" disabled={busy || question.trim().length < 3} aria-label="Send" className="min-h-12"><Send /></Button>
             </form>

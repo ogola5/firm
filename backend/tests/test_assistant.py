@@ -131,6 +131,55 @@ def test_who_attended_the_last_breakdown_gets_the_latest_faults_and_who_took_the
     assert "21B-P-401A" not in coast["answer"]
 
 
+def _latest_fault_on(tag: str):
+    from sqlalchemy import select
+
+    from app.db import SessionLocal
+    from app.models import Equipment, Fault
+    with SessionLocal() as db:
+        return db.scalar(select(Fault).join(Equipment, Fault.equipment_id == Equipment.id)
+                         .where(Equipment.tag == tag, Fault.equipment_confirmed == 1).order_by(Fault.created_at.desc()))
+
+
+def test_who_is_attending_breakdowns_now_lists_open_jobs_and_who_is_on_them():
+    body = ask("ct-mechanical", "who is attending breakdowns now?").json()
+    assert "### Not yet working again" in body["answer"]
+    jobs = [line for line in body["answer"].split("### Not yet working again")[1].split("###")[0].splitlines() if line.startswith("- ")]
+    assert jobs and all(("Taken by" in line) or ("Nobody has taken it yet" in line) for line in jobs)
+    assert not any("working again and confirmed" in line for line in jobs)
+
+
+def test_asking_on_a_fault_page_means_that_fault_and_shows_who_did_it_before():
+    fault = _latest_fault_on("21B-P-401A")
+    page = f"/faults?mode=history&fault={fault.id}"
+    response = client.post("/api/v1/assistant/ask", headers=headers("ct-mechanical"), json={"question": "who did this before?", "page": page})
+    body = response.json()
+    assert body["about"].startswith(fault.reference) and "21B-P-401A" in body["about"]
+    assert f"### On your screen: {fault.reference}" in body["answer"]
+    assert "### Who has done this before" in body["answer"]
+    # "Before" means other faults: the one on screen is not listed as its own history.
+    before = body["answer"].split("### What happened before")[1] if "### What happened before" in body["answer"] else ""
+    assert f"**{fault.reference}**" not in before
+    # Someone outside the fault's region gets nothing from the page.
+    coast = client.post("/api/v1/assistant/ask", headers=headers("st-mechanical-coast"), json={"question": "who did this before?", "page": page}).json()
+    assert coast["about"] == "" and fault.reference not in coast["answer"]
+
+
+def test_describing_a_problem_finds_who_fixed_it_before_without_a_tag():
+    body = ask("pt-mechanical", "pump tripped and won't start, who fixed this before?").json()
+    assert "### Who has done this before" in body["answer"]
+    assert any(source["kind"] == "fault" for source in body["sources"])
+
+
+def test_asking_on_an_equipment_page_means_that_equipment():
+    fault = _latest_fault_on("21B-P-401A")
+    response = client.post("/api/v1/assistant/ask", headers=headers("pt-mechanical"),
+                           json={"question": "what usually goes wrong here?", "page": f"/equipment/{fault.equipment_id}"})
+    body = response.json()
+    assert "21B-P-401A" in body["about"]
+    assert any(source["kind"] == "fault" for source in body["sources"])
+
+
 def test_the_model_is_told_search_results_are_not_the_whole_system(monkeypatch):
     seen = {}
 
