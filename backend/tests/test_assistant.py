@@ -120,7 +120,8 @@ def test_who_attended_the_last_breakdown_gets_the_latest_faults_and_who_took_the
     body = ask("maintenance-manager", "who attended the last breakdown?").json()
     assert "could not find anything" not in body["answer"]
     assert "### Most recent faults" in body["answer"]
-    assert "Taken by" in body["answer"]  # names come from the job, or from the history (taken, on site)
+    latest = [line for line in body["answer"].split("### Most recent faults")[1].split("###")[0].splitlines() if line.startswith("- ")]
+    assert latest and all(("Taken by" in line) or ("Nobody has taken it yet" in line) for line in latest)
     assert any(source["kind"] == "fault" for source in body["sources"])
     # Naming the equipment narrows it to that equipment's latest faults.
     pump = ask("maintenance-manager", "who attended the last breakdown on 21B-P-401A?").json()

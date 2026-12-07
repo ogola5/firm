@@ -526,6 +526,8 @@ def _seed_database():
     fill_demo_answers(db)  # the follow-up answers reporters would have given (queryable JSONB)  # type-appropriate wording instead of the same four generic causes everywhere
     from app.seed_procurement import seed_procurement
     seed_procurement(db)  # makers, suppliers, a contractor; where equipment came from; replacements at each step
+    from app.seed_repeat_story import seed_repeat_story
+    seed_repeat_story(db)  # the Tank 601 inlet valve fixed six days ago: the repeat-fault story
     db.close()
 
 

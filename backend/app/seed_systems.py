@@ -105,7 +105,8 @@ def seed_systems(db) -> None:
     now = utcnow()
     # The small sample keeps the Line 4 pump A unit (the guided demo's legacy system) and PS10's Line 1 reception
     # (the terminal the demo centres on); the full set has all of them.
-    specs = [spec for spec in SYSTEMS if spec["id"] in ("SYS-L4-PUMP-A", "SYS-PS10-RECEPTION")] if settings.sample_seed else SYSTEMS
+    # Also the Tank 601 transfer system: the repeat-fault story (seed_repeat_story.py) shows its "same system" layer.
+    specs = [spec for spec in SYSTEMS if spec["id"] in ("SYS-L4-PUMP-A", "SYS-PS10-RECEPTION", "SYS-PS11A-T601")] if settings.sample_seed else SYSTEMS
     for spec in specs:
         system = db.get(System, spec["id"])
         if not system and db.scalar(select(System.id).where(System.name == spec["name"])):

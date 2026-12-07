@@ -94,6 +94,11 @@ def triage_fault(fault_id: str, req: TriageRequest, user: User = Depends(current
         ))
     if f.status in ("REPORTED", "TRIAGED", "ASSIGNED"):
         f.status = "ASSIGNED"  # confirming the equipment does not undo "taken" or "on site"
+    if confirmed_equipment:
+        # Learn the name the reporter used, and check now whether it is a repeat.
+        from app.services import repeats
+
+        repeats.check_after_confirm(db, user, f)
     add_event(db, fault_id, "FAULT_ASSIGNED", user.id, {
         **req.model_dump(),
         "suggested_section": f.equipment.section if f.equipment else "",

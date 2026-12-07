@@ -97,6 +97,15 @@ class FaultCreate(BaseModel):
     callback: str = Field(default="", max_length=80)
     # Who should come: a section, straight away. Empty: the equipment's own section (Systems Automation if unknown).
     send_to: str = ""
+    # "Is it the same as ...?" while reporting: the earlier fault the reporter recognised, if any.
+    same_as_fault_id: str = ""
+    # What the reporter typed for the equipment before picking it (learned as another name for it).
+    typed_equipment_text: str = Field(default="", max_length=300)
+
+
+class SameAsRequest(BaseModel):
+    earlier_fault_id: str
+    note: str = Field(default="", max_length=300)
 
 
 class HelperAdd(BaseModel):

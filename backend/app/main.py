@@ -18,6 +18,7 @@ from sqlalchemy import text
 from app.core.config import settings
 from app.db import engine
 from app.routers import (
+    repeats,
     admin,
     assistant,
     knowledge_library,
@@ -141,6 +142,6 @@ def health() -> dict:
 
 for module in (
     auth, admin, assistant, accounts, people, team, reports, recognition, library, knowledge_library, notifications, expertise, equipment, faults, investigation, jobs, procedures,
-    assignments, attachments, knowledge, intelligence, analytics, insights, integrations, sync, procurement,
+    assignments, attachments, knowledge, intelligence, repeats, analytics, insights, integrations, sync, procurement,
 ):
     app.include_router(module.router)

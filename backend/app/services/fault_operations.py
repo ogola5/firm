@@ -231,10 +231,19 @@ def report_fault(db: Session, user: User, req: FaultCreate, fault_id: str | None
             "last_fixed_at": last_fixed.isoformat(),
             "fixed_by": fixer_name,
         })
+    # "Yes, same one" while reporting, and the name the reporter used for the equipment.
+    from app.services import repeats
+
+    if req.same_as_fault_id.strip():
+        repeats.link_from_report(db, user, fault, req.same_as_fault_id.strip())
+    if confirmed_equipment and req.typed_equipment_text.strip():
+        repeats.learn_alias(db, confirmed_equipment, req.typed_equipment_text)
+    db.flush()
     return {
         "id": fault.id,
         "reference": fault.reference,
         "status": fault.status,
+        "repeat": repeats.repeat_payload(db, user, fault),
         "repeat_fault": repeat_count > 0,
         "repeat_count": repeat_count,
         "assigned_section": fault.assigned_section,
