@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { CheckCircle2, ImagePlus, X } from "lucide-react";
+import { CheckCircle2, History, ImagePlus, X } from "lucide-react";
 import { useEffect, useMemo, useState, type ClipboardEvent, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { type User } from "../../auth";
@@ -21,6 +21,7 @@ import {
   ACTIONS, composeReport, looksHazardous, missingFollowUps, PROBLEMS, STATES, visibleFollowUps, type Answers,
 } from "./reportQuestions";
 import { ALL_SECTIONS } from "./detail/context";
+import { daysAgo, fetchPossibleRepeats, fixedByWords, type EarlierFault, type RepeatInfo } from "./repeats";
 
 type SeenVia = "SCADA" | "SITE_WALK";
 type When = "now" | "15m" | "1h" | "custom";
@@ -166,9 +167,12 @@ export function ReportBreakdownForm({ user, onReported, initialEquipment = "" }:
   const [previews, setPreviews] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const [done, setDone] = useState<(ReportOutcome & { summary: string; section: string }) | null>(null);
+  const [done, setDone] = useState<(ReportOutcome & { summary: string; section: string; repeatHeadline?: string }) | null>(null);
   // Who should come: straight to that section. Defaults to the section that looks after the equipment.
   const [sendTo, setSendTo] = useState("");
+  // The reporter said "Yes, same one" to an earlier fault (or "No, this is new" to all of them).
+  const [sameAs, setSameAs] = useState<EarlierFault | null>(null);
+  const [notSame, setNotSame] = useState(false);
 
   const text = useDebounced(query.trim(), 200);
   const matches = useQuery({
@@ -185,7 +189,22 @@ export function ReportBreakdownForm({ user, onReported, initialEquipment = "" }:
     },
   });
   const candidates = text.length >= 2 ? matches.data ?? [] : [];
-  const chosen = unidentified ? null : (pickedId ? candidates.find((item) => item.id === pickedId) : candidates[0]) ?? null;
+  // "Yes, same one": that fault's equipment, even if the search list does not hold it.
+  const sameAsDetail = useQuery({
+    queryKey: ["equipment", "detail", sameAs?.equipment_id],
+    enabled: Boolean(sameAs?.equipment_id),
+    retry: false,
+    queryFn: async () => {
+      try {
+        return await api<DataRow>(`/api/v1/equipment/${encodeURIComponent(String(sameAs!.equipment_id))}`);
+      } catch {
+        return null;
+      }
+    },
+  });
+  const sameAsEquipment: DataRow | null = sameAs?.equipment_id && pickedId === sameAs.equipment_id
+    ? sameAsDetail.data ?? { id: sameAs.equipment_id, tag: sameAs.equipment_tag, name: sameAs.equipment_name } : null;
+  const chosen = unidentified ? null : (pickedId ? candidates.find((item) => item.id === pickedId) ?? sameAsEquipment : candidates[0]) ?? null;
   const others = candidates.filter((item) => item.id !== chosen?.id).slice(0, 4);
 
   const repeat = useQuery({
@@ -194,6 +213,29 @@ export function ReportBreakdownForm({ user, onReported, initialEquipment = "" }:
     queryFn: () => api<RepeatInsight>(`/api/v1/intelligence/equipment/${encodeURIComponent(String(chosen!.id))}`),
   });
   const seenBefore = Number(repeat.data?.repeat_count || 0);
+
+  // "Is it the same as …?": recent faults the reporter may recognise from their own words. Any failure shows nothing.
+  const repeatWords = useDebounced(query.trim(), 300);
+  const selectedEquipmentId = chosen && (confirmed || pickedId) ? String(chosen.id) : null;
+  const possible = useQuery({
+    queryKey: ["intelligence", "possible-repeats", repeatWords, selectedEquipmentId],
+    enabled: repeatWords.length >= 3 && !sameAs && !notSame,
+    retry: false,
+    staleTime: 60_000,
+    queryFn: () => fetchPossibleRepeats(repeatWords, selectedEquipmentId),
+  });
+  const recognisable = repeatWords.length >= 3 && !sameAs && !notSame ? possible.data ?? [] : [];
+
+  function sameOne(item: EarlierFault) {
+    setSameAs(item);
+    setNotSame(false);
+    if (item.equipment_id) {
+      setPickedId(item.equipment_id);
+      setConfirmed(true);
+      setUnidentified(false);
+      setShowOthers(false);
+    }
+  }
 
   useEffect(() => () => previews.forEach((url) => URL.revokeObjectURL(url)), [previews]);
 
@@ -233,6 +275,8 @@ export function ReportBreakdownForm({ user, onReported, initialEquipment = "" }:
     setConfirmed(false);
     setUnidentified(false);
     setShowOthers(false);
+    setSameAs(null);
+    setNotSame(false);
   }
 
   function addFiles(added: File[]) {
@@ -281,6 +325,9 @@ export function ReportBreakdownForm({ user, onReported, initialEquipment = "" }:
       safety_hazard: hazard === "yes",
       callback: callback.trim(),
       send_to: section,
+      // The earlier fault the reporter recognised, and their own words (so the equipment learns that name).
+      same_as_fault_id: sameAs?.id ?? "",
+      typed_equipment_text: query.trim(),
       report_details: {
         problem,
         answers: Object.fromEntries(Object.entries(answers).filter(([key]) => asked.includes(key))),
@@ -293,7 +340,7 @@ export function ReportBreakdownForm({ user, onReported, initialEquipment = "" }:
     const priority = hazard === "yes" ? "Critical (safety)" : effectPicked.severity;
     const summary = `${reportLines.filter((line) => !line.startsWith("⚠")).slice(0, 2).join(" ")} Priority ${priority}.`;
     try {
-      const created = await api<{ id: string; reference: string; assigned_section?: string }>("/api/v1/faults", { method: "POST", body: JSON.stringify(payload) });
+      const created = await api<{ id: string; reference: string; assigned_section?: string; repeat?: RepeatInfo | null }>("/api/v1/faults", { method: "POST", body: JSON.stringify(payload) });
       const failed: string[] = [];
       for (const file of files) {
         const form = new FormData();
@@ -305,7 +352,8 @@ export function ReportBreakdownForm({ user, onReported, initialEquipment = "" }:
         }
       }
       const message = `Reported · ${created.reference}${failed.length ? `. Not attached: ${failed.join(", ")}` : ""}`;
-      setDone({ faultId: created.id, message, offline: false, summary, section: created.assigned_section || section });
+      const repeatHeadline = created.repeat?.is_repeat ? String(created.repeat.headline || "") : "";
+      setDone({ faultId: created.id, message, offline: false, summary, section: created.assigned_section || section, repeatHeadline });
       onReported?.({ faultId: created.id, message, offline: false });
     } catch (reason) {
       if (!isOfflineError(reason)) {
@@ -333,6 +381,15 @@ export function ReportBreakdownForm({ user, onReported, initialEquipment = "" }:
           </div>
           {done.offline && <p className="m-0">{done.message}</p>}
           <p className="m-0 text-base">{done.summary}</p>
+          {done.repeatHeadline && (
+            <div className="rise-in flex items-start gap-3 rounded-lg border-2 border-warning/50 bg-warning/10 px-4 py-3" role="note" aria-label="Seen before">
+              <History className="mt-0.5 size-5 shrink-0 text-warning" aria-hidden />
+              <div className="grid gap-0.5">
+                <strong className="text-base">{done.repeatHeadline}</strong>
+                <span className="text-sm text-muted-foreground">Whoever takes the job sees what was done last time, at the top of the job.</span>
+              </div>
+            </div>
+          )}
           {hazard === "yes" && (
             <Alert variant="destructive">Marked SAFETY: it is at the top of every list in the workshop. Follow the site emergency procedure and inform the shift supervisor now if you have not.</Alert>
           )}
@@ -362,7 +419,11 @@ export function ReportBreakdownForm({ user, onReported, initialEquipment = "" }:
                 <div className="grid gap-0.5">
                   <span className="text-xs font-bold text-ring">{confirmed ? "Confirmed" : pickedId ? "Selected" : "Best match"}</span>
                   <strong className="text-lg">{String(chosen.tag)} · {String(chosen.name)}</strong>
-                  <span className="text-sm text-muted-foreground">{String(chosen.location)} · {String(chosen.station)} · looked after by {String(chosen.section)}</span>
+                  {(chosen.location || chosen.station || chosen.section) ? (
+                    <span className="text-sm text-muted-foreground">
+                      {[chosen.location, chosen.station].filter(Boolean).map(String).join(" · ")}{chosen.section ? `${chosen.location || chosen.station ? " · " : ""}looked after by ${String(chosen.section)}` : ""}
+                    </span>
+                  ) : null}
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {!confirmed && <Button type="button" onClick={() => setConfirmed(true)}>Yes, this one</Button>}
@@ -401,6 +462,45 @@ export function ReportBreakdownForm({ user, onReported, initialEquipment = "" }:
             {unidentified && (
               <div className="rounded-lg border border-dashed border-input px-4 py-3 text-[15px]">
                 <strong>Equipment to be identified.</strong> Whoever takes the job confirms which asset this is. Your description is kept as you typed it.
+              </div>
+            )}
+            {recognisable.length > 0 && (
+              <section aria-labelledby="report-same-as" className="rise-in grid gap-2 rounded-lg border-2 border-warning/40 bg-warning/5 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 id="report-same-as" className="m-0 flex items-center gap-2 text-base font-bold">
+                    <History className="size-5 text-warning" aria-hidden />
+                    Is it the same as {recognisable.length === 1 ? "this one" : "one of these"}?
+                  </h3>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setNotSame(true)}>No, this is new</Button>
+                </div>
+                <ul className="m-0 grid list-none gap-2 p-0">
+                  {recognisable.map((item) => {
+                    const fixer = fixedByWords(item);
+                    return (
+                      <li key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-card px-3 py-2.5">
+                        <div className="grid min-w-0 gap-0.5">
+                          <span className="text-[15px]"><strong>{item.equipment_tag}</strong> {item.equipment_name}</span>
+                          <span className="text-sm text-muted-foreground">
+                            {[item.symptom, daysAgo(item.days_ago), fixer && `fixed by ${fixer}`, item.reference].filter(Boolean).join(" · ")}
+                          </span>
+                          {item.why && <span className="text-xs text-muted-foreground">{item.why.charAt(0).toUpperCase() + item.why.slice(1)}</span>}
+                        </div>
+                        <Button type="button" size="sm" className="min-h-10" aria-label={`Yes, same as ${item.reference}`} onClick={() => sameOne(item)}>
+                          Yes, same one
+                        </Button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            )}
+            {sameAs && (
+              <div className="rise-in flex flex-wrap items-center justify-between gap-2 rounded-lg border border-success/50 bg-success/5 px-4 py-2.5 text-[15px]" role="status">
+                <span className="flex items-center gap-2">
+                  <CheckCircle2 className="size-5 shrink-0 text-success" aria-hidden />
+                  <span>Same as <strong>{sameAs.reference}</strong> ({sameAs.equipment_tag}, {daysAgo(sameAs.days_ago)}). The technician will see what was done last time.</span>
+                </span>
+                <Button type="button" variant="ghost" size="sm" onClick={() => { setSameAs(null); setPickedId(null); setConfirmed(false); }}>Undo</Button>
               </div>
             )}
             {hasEquipment && (

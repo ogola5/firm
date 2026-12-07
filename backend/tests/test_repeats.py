@@ -266,7 +266,10 @@ def test_possible_repeats_for_tank_601_inlet_valve_puts_the_valve_first():
     assert 1 <= len(rows) <= 3
     assert rows[0]["equipment_tag"] == "11A-MOV-601"
     assert rows[0]["equipment_id"] == valve["id"]
-    assert recent["id"] in [row["id"] for row in rows]
+    # The new report shows unless fixed faults on the same valve fill the cards (they carry the lesson).
+    assert recent["id"] in [row["id"] for row in rows] or all(
+        row["equipment_tag"] == "11A-MOV-601" and row["fixed_by"] for row in rows
+    )
     for row in rows:
         assert set(row) >= EARLIER_FAULT_KEYS | {"equipment_id"}
         assert row["days_ago"] <= 90
@@ -281,6 +284,15 @@ def test_possible_repeats_for_tank_601_inlet_valve_puts_the_valve_first():
     picked = possible("not opening", equipment_id=valve["id"]).json()
     assert picked and picked[0]["equipment_id"] == valve["id"]
     assert picked[0]["why"] == "same equipment"
+
+
+def test_a_fixed_earlier_fault_stays_in_the_cards_after_several_new_reports():
+    """Rehearsals or a busy week: new open reports on the valve never push last week's fix out of the three cards."""
+    for _ in range(3):
+        report("11A-MOV-601", "Won't open / close", description="Valve feeding 601 will not open (rehearsal).")
+    cards = possible("valve feeding 601").json()
+    assert "KPC-DMO-H0006" in [card["reference"] for card in cards]
+    assert cards[0]["fixed_by"]  # the first card is one somebody fixed
 
 
 def test_possible_repeats_needs_three_characters():

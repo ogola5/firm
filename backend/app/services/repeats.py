@@ -343,6 +343,11 @@ def possible_repeats(db: Session, user: User, q: str, equipment_id: str | None =
     scored: dict[str, tuple[float, str]] = {}
 
     def offer(fault: Fault, score: float, why: str) -> None:
+        # A fault someone fixed carries the lesson: it ranks above open reports on the same equipment
+        # (so a few new reports on the valve never push last week's fix out of the three cards).
+        # Less than the 100 between equipment ranks: the best-matching equipment still comes first.
+        if fault.restored_at or fault.status in DONE:
+            score += 50
         if fault.id not in scored or scored[fault.id][0] < score:
             scored[fault.id] = (score, why)
 
