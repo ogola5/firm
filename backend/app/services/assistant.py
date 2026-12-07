@@ -15,6 +15,7 @@ import re
 import uuid
 from collections import Counter
 from datetime import timedelta
+from statistics import median
 
 import httpx
 from fastapi import HTTPException
@@ -124,16 +125,70 @@ def _case(db: Session, fault: Fault) -> dict:
     }
 
 
+# Questions about totals, rankings or comparisons ("which section has most faults", "how many", "time saved"):
+# a keyword search cannot answer them, so they also get the totals by section.
+OVERVIEW_QUESTION = re.compile(
+    r"\b(how many|how much|how often|most|least|fewest|count|counts|total|totals|number of|compare|comparison|rank|ranking|"
+    r"trend|trends|average|median|overall|statistics|stats|saved|saving|savings|per section|by section|each section|"
+    r"which (section|station|region|team|equipment|type)|(section|sections|station|stations|region|regions)\b.*\bfaults?|"
+    r"faults?\b.*\b(section|sections|station|stations|region|regions))\b")
+DONE = ("RESTORED", "CLOSED")
+
+
+def wants_overview(question: str) -> bool:
+    return bool(OVERVIEW_QUESTION.search(question.lower()))
+
+
+def overview(db: Session, user: User, everything: bool = False) -> dict:
+    """Fault totals by section over every fault this person may see (not a search result)."""
+    faults = [fault for fault in db.scalars(select(Fault)) if everything or _may_see(user, fault)]
+    year_ago = utcnow() - timedelta(days=365)
+    sections: dict[str, dict] = {}
+    restore: dict[str, list[float]] = {}
+    repeats: Counter = Counter()
+    for fault in faults:
+        name = fault.assigned_section or (fault.equipment.section if fault.equipment else "") or "Not yet sent to a section"
+        row = sections.setdefault(name, {"section": name, "all_faults": 0, "open_now": 0, "last_12_months": 0})
+        row["all_faults"] += 1
+        row["open_now"] += int(fault.status not in DONE)
+        created = utc_datetime(fault.created_at)
+        row["last_12_months"] += int(created >= year_ago)
+        if fault.restored_at:
+            restore.setdefault(name, []).append((utc_datetime(fault.restored_at) - created).total_seconds() / 3600)
+        if fault.equipment_confirmed and fault.equipment and created >= year_ago:
+            repeats[f"{fault.equipment.tag} ({fault.equipment.name})"] += 1
+    for name, hours in restore.items():
+        sections[name]["median_hours_to_restore"] = round(median(hours), 1)
+        sections[name]["restored_faults_behind_that_median"] = len(hours)
+    return {
+        "what_this_is": "Totals over ALL faults this person may see in the whole system (not only the search matches).",
+        "all_faults": len(faults),
+        "open_now": sum(int(fault.status not in DONE) for fault in faults),
+        "by_section": sorted(sections.values(), key=lambda row: (-row["open_now"], -row["all_faults"])),
+        "equipment_with_repeat_faults_last_12_months": [{"equipment": name, "faults": count}
+                                                        for name, count in repeats.most_common(5) if count >= 2],
+        "time_saved": "Not measured. Time to restore is recorded for every fault, but there is no before-and-after "
+                      "comparison yet, so no hours-saved figure exists. Do not estimate one.",
+        "more_detail": "Analytics page (trends, restore times, repeats, with the number of faults behind each figure).",
+    }
+
+
 def gather(db: Session, user: User, question: str) -> dict:
     """The records that answer the question, within this person's permissions."""
     key = role_key(user)
     content = _content(question)
-    found: dict = {"equipment": [], "system": None, "faults": [], "causes": [], "procedures": [], "experts": [], "counts": {}}
+    found: dict = {"equipment": [], "system": None, "faults": [], "causes": [], "procedures": [], "experts": [], "counts": {},
+                   "overview": None}
     if key == "hr_officer":
         return found  # no maintenance records for this role
     sees_records = key != "managing_director"
+    if wants_overview(question):
+        found["overview"] = overview(db, user, everything=not sees_records)
 
     equipment = rank_equipment(_visible_equipment(db, user), content or question)[:2] if (content or question) else []
+    if found["overview"] and not equipment:
+        # A totals question about nothing in particular: the totals answer it; a word search would only add noise.
+        content = ""
     found["equipment"] = [{"tag": item.tag, "name": item.name, "section": item.section, "station": item.station,
                            "location": item.location, "criticality": item.criticality, "id": item.id} for item in equipment]
 
@@ -170,7 +225,8 @@ def gather(db: Session, user: User, question: str) -> dict:
     # The executive gets counts only (headline figures), never the individual records.
     visible = [fault for fault in unique if _may_see(user, fault)] if sees_records else []
     counted = visible if sees_records else unique
-    found["counts"] = {"faults_found": len(counted),
+    found["counts"] = {"note": "Faults that matched the words of the question, NOT the number of faults in the system.",
+                       "faults_found": len(counted),
                        "last_year": sum(1 for fault in counted if utc_datetime(fault.created_at) >= utcnow() - timedelta(days=365))}
     if visible:
         found["faults"] = [_case(db, fault) for fault in visible[:8]]
@@ -218,6 +274,9 @@ def sources(found: dict) -> list[dict]:
     rows += [{"kind": "procedure", "label": f"{item['reference']} v{item['version']}: {item['title']}", "link": item["link"]}
              for item in found["procedures"]]
     rows += [{"kind": "expert", "label": f"Expert know-how: {item['title']}", "link": f"/library/{item['type']}"} for item in found["experts"]]
+    if found.get("overview"):
+        rows.append({"kind": "analytics", "label": f"Fault totals by section ({plural(found['overview']['all_faults'], 'fault')})",
+                     "link": "/analytics"})
     return rows
 
 
@@ -226,7 +285,24 @@ def records_answer(found: dict, user: User) -> str:
     if role_key(user) == "hr_officer":
         return "The assistant answers maintenance questions from fault records, which your role does not see."
     lines: list[str] = []
+    summary = found.get("overview")
+    if summary:
+        lines.append(f"### Faults by section ({plural(summary['all_faults'], 'fault')}, {summary['open_now']} not yet working again)")
+        for row in summary["by_section"]:
+            line = (f"- **{row['section']}**: {plural(row['all_faults'], 'fault')}, {row['open_now']} not yet working again, "
+                    f"{row['last_12_months']} in the last 12 months")
+            if "median_hours_to_restore" in row:
+                line += (f"; usually working again in {row['median_hours_to_restore']} h "
+                         f"(median of {row['restored_faults_behind_that_median']})")
+            lines.append(line + ".")
+        if summary["equipment_with_repeat_faults_last_12_months"]:
+            lines.append("**Repeat faults (last 12 months):** " + "; ".join(
+                f"{item['equipment']}: {plural(item['faults'], 'fault')}" for item in summary["equipment_with_repeat_faults_last_12_months"]))
+        lines.append("Time saved is not measured yet: restore times are recorded, but there is no before-and-after comparison. "
+                     "Analytics has the trends.")
     if role_key(user) == "managing_director":
+        if summary:
+            return "\n".join(lines)
         counts = found["counts"]
         if not counts.get("faults_found"):
             return "Nothing in our records matches that yet."
@@ -282,6 +358,11 @@ procedures, expert know-how). This is illustrative demonstration data.
 Rules:
 - Use only the records. If they do not answer the question, say so plainly and suggest what to search for instead.
   Never invent equipment, causes, readings, part numbers, procedures or people.
+- The equipment, faults, procedures and "counts" are SEARCH RESULTS for the words of the question, not the whole system.
+  If none match, say "I found no records matching that", never that the system has no faults or no data.
+- "overview", when given, holds totals over ALL faults the reader may see: use it for questions about how many, which
+  section or station has most, comparisons and restore times, and give the numbers exactly as written. Hours or time
+  saved are not measured: say so and do not estimate. For trends, point to the Analytics page.
 - Cite the fault and procedure references you rely on in square brackets, exactly as given and one per bracket,
   e.g. [KPC-DMO-00012] [PU-LIB-0001]. Refer to systems and equipment by their name or tag (e.g. "Line 4 pump A unit",
   "21B-VMS-401A"), never with made-up codes.
@@ -352,7 +433,7 @@ def ask(db: Session, user: User, question: str) -> dict:
 
     found = gather(db, user, question)
     answer, model, error, used_ai = records_answer(found, user), "", "", False
-    has_records = any(found[key] for key in ("equipment", "system", "faults", "procedures", "experts"))
+    has_records = any(found[key] for key in ("equipment", "system", "faults", "procedures", "experts", "overview"))
     if ai_ready() and has_records and role_key(user) != "hr_officer":
         try:
             answer, model = _model_answer(question, found, user)

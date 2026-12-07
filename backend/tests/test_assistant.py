@@ -99,6 +99,41 @@ def test_answers_stay_within_each_persons_permissions():
     assert "Our records have" in ceo["answer"]
 
 
+def test_totals_and_comparisons_get_the_totals_by_section_not_an_empty_search():
+    body = ask("maintenance-manager", "which section has more faults currently").json()
+    assert any(source["kind"] == "analytics" for source in body["sources"])
+    assert "Faults by section" in body["answer"]
+    for section in ("Mechanical", "Electrical", "Systems Automation"):
+        assert f"**{section}**" in body["answer"]
+    saved = ask("maintenance-manager", "based on time saved on repeated faults how much operation hours have we saved?").json()
+    assert "Time saved is not measured" in saved["answer"]
+    # The totals stay within each person's permissions: a Coast technician sees fewer faults than the manager.
+    coast = ask("st-mechanical-coast", "how many faults per section").json()
+    manager_total = int(next(s["label"] for s in body["sources"] if s["kind"] == "analytics").split("(")[1].split(" ")[0])
+    coast_total = int(next(s["label"] for s in coast["sources"] if s["kind"] == "analytics").split("(")[1].split(" ")[0])
+    assert coast_total < manager_total
+    # A question about one problem does not get the totals.
+    assert not any(source["kind"] == "analytics" for source in ask("pt-mechanical", "line 4 pump A won't start").json()["sources"])
+
+
+def test_the_model_is_told_search_results_are_not_the_whole_system(monkeypatch):
+    seen = {}
+
+    def fake_model(question, found, user):
+        seen.update(found=found)
+        return "Mechanical has the most faults not yet working again.", "test/model"
+
+    monkeypatch.setattr(settings, "openrouter_api_key", "test-key")
+    monkeypatch.setattr(assistant, "_model_answer", fake_model)
+    monkeypatch.setattr("app.services.system_settings.DEFAULTS", {**__import__("app.services.system_settings", fromlist=["DEFAULTS"]).DEFAULTS,
+                                                                    "assistant_model": "test/model"})
+    body = ask("maintenance-manager", "which section has more faults currently").json()
+    assert body["used_ai"] is True
+    assert seen["found"]["overview"]["all_faults"] > 0 and seen["found"]["overview"]["by_section"]
+    assert "NOT the number of faults in the system" in seen["found"]["counts"]["note"]
+    assert "SEARCH RESULTS" in assistant.SYSTEM_PROMPT and "never that the system has no faults" in assistant.SYSTEM_PROMPT
+
+
 def test_nothing_found_says_so_and_feedback_and_review_work():
     body = ask("st-electrical", "zebra crossing paint colour").json()
     assert "could not find anything" in body["answer"]
