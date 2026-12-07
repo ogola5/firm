@@ -116,6 +116,21 @@ def test_totals_and_comparisons_get_the_totals_by_section_not_an_empty_search():
     assert not any(source["kind"] == "analytics" for source in ask("pt-mechanical", "line 4 pump A won't start").json()["sources"])
 
 
+def test_who_attended_the_last_breakdown_gets_the_latest_faults_and_who_took_them():
+    body = ask("maintenance-manager", "who attended the last breakdown?").json()
+    assert "could not find anything" not in body["answer"]
+    assert "### Most recent faults" in body["answer"]
+    assert "Taken by" in body["answer"]  # names come from the job, or from the history (taken, on site)
+    assert any(source["kind"] == "fault" for source in body["sources"])
+    # Naming the equipment narrows it to that equipment's latest faults.
+    pump = ask("maintenance-manager", "who attended the last breakdown on 21B-P-401A?").json()
+    recent_lines = [line for line in pump["answer"].split("### Most recent faults")[1].split("###")[0].splitlines() if line.startswith("- ")]
+    assert recent_lines and all("21B-P-401A" in line for line in recent_lines)
+    # Another region's technician does not see Nairobi's latest jobs.
+    coast = ask("st-mechanical-coast", "who attended the last breakdown?").json()
+    assert "21B-P-401A" not in coast["answer"]
+
+
 def test_the_model_is_told_search_results_are_not_the_whole_system(monkeypatch):
     seen = {}
 

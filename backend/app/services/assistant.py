@@ -25,10 +25,11 @@ from sqlalchemy.orm import Session
 from app.services.wording import plural, times
 from app.core.config import settings
 from app.models import (
-    AssistantQuestion, Diagnosis, Equipment, ExpertSession, Fault, Intervention, ProcedureUpdate, System, SystemChange, User,
-    utc_datetime, utcnow,
+    AssistantQuestion, Diagnosis, Equipment, ExpertSession, Fault, FaultAssignment, FaultEvent, FaultHelper, Intervention, ProcedureUpdate,
+    System, SystemChange, User, utc_datetime, utcnow,
 )
 from app.services import text_search
+from app.services.analytics.periods import local_zone
 from app.services.access import region_filter, require_fault_scope, role_key
 from app.services.catalogue import CAUSE_CATEGORIES, type_name, type_of
 from app.services.equipment_search import rank_equipment
@@ -173,12 +174,73 @@ def overview(db: Session, user: User, everything: bool = False) -> dict:
     }
 
 
+# Questions about the latest work ("who attended the last breakdown", "what happened today"): a word search
+# cannot answer them, so they also get the most recent faults with who took them, helped and wrote them up.
+RECENT_QUESTION = re.compile(
+    r"\b(last|latest|most recent|recent|recently|newest|today|yesterday|this week|this morning|last night|"
+    r"who (attended|took|takes|fixed|worked|handled|responded|repaired|came|went|is on|was on))\b")
+PLAIN_STATUS = {"REPORTED": "reported, nobody has taken it yet", "TRIAGED": "sent to a section, nobody has taken it yet",
+                "ASSIGNED": "sent to a section, nobody has taken it yet", "ACKNOWLEDGED": "taken, not yet on site",
+                "ON_SITE": "someone is on site", "RESTORED": "working again, waiting for Operations to confirm",
+                "CLOSED": "working again and confirmed"}
+# History entries that show who attended in person (taking the job, arriving on site).
+ATTENDED_EVENTS = ("FAULT_ACKNOWLEDGE", "FAULT_ON_SITE")
+
+
+def wants_recent(question: str) -> bool:
+    return bool(RECENT_QUESTION.search(question.lower()))
+
+
+def _local(value) -> str:
+    return utc_datetime(value).astimezone(local_zone()).strftime("%d %b %Y %H:%M") if value else ""
+
+
+def _names(db: Session, ids) -> list[str]:
+    ids = [item for item in dict.fromkeys(ids) if item]
+    people = {person.id: person.display_name for person in db.scalars(select(User).where(User.id.in_(ids)))} if ids else {}
+    return [people[item] for item in ids if item in people]
+
+
+def recent(db: Session, user: User, equipment_ids: list[str] | None = None, limit: int = 5) -> list[dict]:
+    """The latest faults this person may see (on the given equipment, if any), newest first, with who attended each."""
+    rows = []
+    query = select(Fault).order_by(Fault.created_at.desc()).limit(80)
+    if equipment_ids:
+        query = query.where(Fault.equipment_id.in_(equipment_ids), Fault.equipment_confirmed == 1)
+    for fault in db.scalars(query):
+        if not _may_see(user, fault):
+            continue
+        assignments = db.scalars(select(FaultAssignment).where(FaultAssignment.fault_id == fault.id)
+                                 .order_by(FaultAssignment.created_at)).all()
+        helpers = db.scalars(select(FaultHelper.user_id).where(FaultHelper.fault_id == fault.id)).all()
+        writers = [*db.scalars(select(Diagnosis.author_id).where(Diagnosis.fault_id == fault.id)),
+                   *db.scalars(select(Intervention.actor_id).where(Intervention.fault_id == fault.id))]
+        equipment = fault.equipment if fault.equipment_confirmed else None
+        rows.append({
+            "reference": fault.reference, "id": fault.id,
+            "equipment": f"{equipment.tag} ({equipment.name})" if equipment else (fault.reported_equipment_text or "equipment not identified"),
+            "symptom": fault.symptom, "reported_at": _local(fault.created_at),
+            "reported_by": (_names(db, [fault.reporter_id]) or [""])[0],
+            "status": PLAIN_STATUS.get(fault.status, "being worked on"),
+            "section": fault.assigned_section or "",
+            "taken_by": _names(db, [item.assigned_user_id for item in assignments] + [fault.assigned_user_id] + list(db.scalars(
+                select(FaultEvent.actor_id).where(FaultEvent.fault_id == fault.id, FaultEvent.event_type.in_(ATTENDED_EVENTS))
+                .order_by(FaultEvent.created_at)))),
+            "helpers": _names(db, helpers),
+            "wrote_up": _names(db, writers),
+            "working_again_at": _local(fault.restored_at),
+        })
+        if len(rows) >= limit:
+            break
+    return rows
+
+
 def gather(db: Session, user: User, question: str) -> dict:
     """The records that answer the question, within this person's permissions."""
     key = role_key(user)
     content = _content(question)
     found: dict = {"equipment": [], "system": None, "faults": [], "causes": [], "procedures": [], "experts": [], "counts": {},
-                   "overview": None}
+                   "overview": None, "recent": []}
     if key == "hr_officer":
         return found  # no maintenance records for this role
     sees_records = key != "managing_director"
@@ -186,8 +248,11 @@ def gather(db: Session, user: User, question: str) -> dict:
         found["overview"] = overview(db, user, everything=not sees_records)
 
     equipment = rank_equipment(_visible_equipment(db, user), content or question)[:2] if (content or question) else []
-    if found["overview"] and not equipment:
-        # A totals question about nothing in particular: the totals answer it; a word search would only add noise.
+    if sees_records and wants_recent(question):
+        # "Who attended the last breakdown on 21B-P-401A?" -> that equipment's latest; otherwise the latest anywhere.
+        found["recent"] = recent(db, user, [item.id for item in equipment[:1]])
+    if (found["overview"] or found["recent"]) and not equipment:
+        # A totals or latest-work question about nothing in particular: those answer it; a word search would only add noise.
         content = ""
     found["equipment"] = [{"tag": item.tag, "name": item.name, "section": item.section, "station": item.station,
                            "location": item.location, "criticality": item.criticality, "id": item.id} for item in equipment]
@@ -274,6 +339,9 @@ def sources(found: dict) -> list[dict]:
     rows += [{"kind": "procedure", "label": f"{item['reference']} v{item['version']}: {item['title']}", "link": item["link"]}
              for item in found["procedures"]]
     rows += [{"kind": "expert", "label": f"Expert know-how: {item['title']}", "link": f"/library/{item['type']}"} for item in found["experts"]]
+    shown = {item["id"] for item in found["faults"]}
+    rows += [{"kind": "fault", "label": f"{item['reference']} · {item['equipment']}: {item['symptom']}",
+              "link": f"/faults?mode=history&fault={item['id']}"} for item in found.get("recent", []) if item["id"] not in shown]
     if found.get("overview"):
         rows.append({"kind": "analytics", "label": f"Fault totals by section ({plural(found['overview']['all_faults'], 'fault')})",
                      "link": "/analytics"})
@@ -308,6 +376,22 @@ def records_answer(found: dict, user: User) -> str:
             return "Nothing in our records matches that yet."
         return (f"Our records have {plural(counts['faults_found'], 'matching fault')}, {counts['last_year']} of them in the last year. "
                 "Analytics has the trends; the detail of each fault is for maintenance staff.")
+    if found.get("recent"):
+        lines.append("### Most recent faults")
+        for item in found["recent"]:
+            who = []
+            if item["taken_by"]:
+                who.append("taken by " + ", ".join(item["taken_by"]))
+            if item["helpers"]:
+                who.append("helped by " + ", ".join(item["helpers"]))
+            others = [name for name in item["wrote_up"] if name not in item["taken_by"] + item["helpers"]]
+            if others:
+                who.append("written up by " + ", ".join(others))
+            attended = "; ".join(who)
+            line = (f"- **{item['reference']}** ({item['reported_at']}, {item['equipment']}): {item['symptom']}. "
+                    f"{attended[:1].upper() + attended[1:] if who else 'Nobody has taken it yet'}. Now {item['status']}"
+                    f"{' (working again ' + item['working_again_at'] + ')' if item['working_again_at'] else ''}.")
+            lines.append(line)
     for item in found["equipment"][:1]:
         lines.append(f"### {item['tag']} · {item['name']}")
         lines.append(f"{item['section']} section · {item['station']} · {item['location']} · criticality {item['criticality']}")
@@ -363,6 +447,9 @@ Rules:
 - "overview", when given, holds totals over ALL faults the reader may see: use it for questions about how many, which
   section or station has most, comparisons and restore times, and give the numbers exactly as written. Hours or time
   saved are not measured: say so and do not estimate. For trends, point to the Analytics page.
+- "recent", when given, lists the latest faults newest first (the first one is the last breakdown), with who took
+  each job, who helped and who wrote it up. Use it for questions about the latest work and who attended; name the
+  people exactly as written, with the fault reference and the time.
 - Cite the fault and procedure references you rely on in square brackets, exactly as given and one per bracket,
   e.g. [KPC-DMO-00012] [PU-LIB-0001]. Refer to systems and equipment by their name or tag (e.g. "Line 4 pump A unit",
   "21B-VMS-401A"), never with made-up codes.
@@ -433,7 +520,7 @@ def ask(db: Session, user: User, question: str) -> dict:
 
     found = gather(db, user, question)
     answer, model, error, used_ai = records_answer(found, user), "", "", False
-    has_records = any(found[key] for key in ("equipment", "system", "faults", "procedures", "experts", "overview"))
+    has_records = any(found[key] for key in ("equipment", "system", "faults", "procedures", "experts", "overview", "recent"))
     if ai_ready() and has_records and role_key(user) != "hr_officer":
         try:
             answer, model = _model_answer(question, found, user)
